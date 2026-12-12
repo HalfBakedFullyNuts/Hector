@@ -4,18 +4,25 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { DogProfileCard } from '../../components/common/DogProfileCard';
 import { DonationRequestCard } from '../../components/common/DonationRequestCard';
 import { Button } from '../../components/common/Button';
+import { useAuth } from '../../hooks/useAuth';
 import { dogService } from '../../services/dogService';
 import { donationRequestService } from '../../services/donationRequestService';
 import type { DogProfile } from '../../types/dog';
 import { type BloodDonationRequest, type DonationResponse, RequestStatus } from '../../types/donationRequest';
 
+const CITY_BANNER_DISMISSED_KEY = 'hector.cityBannerDismissed';
+
 export const DonorDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [cityBannerDismissed, setCityBannerDismissed] = useState(
+    () => localStorage.getItem(CITY_BANNER_DISMISSED_KEY) === '1'
+  );
   const [dogs, setDogs] = useState<DogProfile[]>([]);
   const [requests, setRequests] = useState<BloodDonationRequest[]>([]);
   const [responses, setResponses] = useState<DonationResponse[]>([]);
@@ -52,7 +59,7 @@ export const DonorDashboard: React.FC = () => {
 
   return (
     <DashboardLayout>
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-dark mb-2">
@@ -62,6 +69,33 @@ export const DonorDashboard: React.FC = () => {
             Here's a summary of your donor activity and current requests.
           </p>
         </div>
+
+        {/* City hint: needed for local match emails */}
+        {user && !user.city && !cityBannerDismissed && (
+          <div
+            role="region"
+            aria-label="Set your city"
+            className="mb-6 flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-input border border-blue-200 bg-blue-50 text-blue-900"
+          >
+            <span aria-hidden="true" className="text-xl">📍</span>
+            <p className="flex-1 text-sm">
+              Add your city so we can email you about blood requests near you.{' '}
+              <Link to="/owner/profile" className="font-semibold underline">
+                Set your city
+              </Link>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem(CITY_BANNER_DISMISSED_KEY, '1');
+                setCityBannerDismissed(true);
+              }}
+              className="min-h-[44px] min-w-[44px] px-3 rounded-button text-sm font-medium hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Error Message */}
         {error && (
@@ -88,7 +122,7 @@ export const DonorDashboard: React.FC = () => {
                 </h3>
                 <p className="text-3xl font-bold text-text-dark">{dogs.length}</p>
                 <p className="text-xs text-text-light mt-1">
-                  {dogs.filter((d) => d.is_active).length} available
+                  {dogs.filter((d) => d.is_active && d.is_available_for_donation).length} available
                 </p>
               </div>
 
@@ -176,7 +210,7 @@ export const DonorDashboard: React.FC = () => {
                     <DonationRequestCard
                       key={request.id}
                       request={request}
-                      onClick={() => navigate(`/owner/requests/${request.id}`)}
+                      onClick={() => navigate(`/owner/requests/${request.id}/respond`)}
                       showOfferButton
                       onOffer={() => navigate(`/owner/requests/${request.id}/respond`)}
                     />
@@ -219,9 +253,8 @@ export const DonorDashboard: React.FC = () => {
                           </div>
                           <Button
                             variant="secondary"
-                            onClick={() =>
-                              navigate(`/owner/responses/${response.id}`)
-                            }
+                            className="min-h-[44px]"
+                            onClick={() => navigate('/owner/responses')}
                           >
                             View
                           </Button>

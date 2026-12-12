@@ -21,6 +21,7 @@ export const API_ENDPOINTS = {
 
   // Clinics
   CLINICS: '/clinics',
+  CLINIC_ME: '/clinics/me',
 
   // Donation Requests
   DONATION_REQUESTS: '/donation-requests',

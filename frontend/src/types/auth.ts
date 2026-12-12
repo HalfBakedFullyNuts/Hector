@@ -20,6 +20,13 @@ export type User = {
   created_at: string;
 }
 
+/** PATCH /auth/me payload: owner city and optional coordinates */
+export type UpdateProfileRequest = {
+  city?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
 export type LoginRequest = {
   email: string;
   password: string;

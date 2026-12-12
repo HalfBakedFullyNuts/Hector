@@ -19,9 +19,15 @@ import type {
 
 export interface BrowseRequestFilters {
   status?: RequestStatus;
+  /** single BloodType or comma-separated list */
   blood_type?: string;
   urgency?: string;
   city?: string;
+  /** free-text search: clinic name, city, patient info */
+  q?: string;
+  /** ISO date-time: only requests needed on or before this */
+  needed_before?: string;
+  sort?: 'urgency' | 'date' | 'distance';
   lat?: number;
   lng?: number;
   max_distance_km?: number;

@@ -43,7 +43,10 @@ export const RespondToRequestPage: React.FC = () => {
           dogService.getMyDogs(50),
         ]);
         setRequest(req);
-        setDogs(myDogs.filter((d) => d.is_active && d.is_available_for_donation));
+        const eligibleDogs = myDogs.filter((d) => d.is_active && d.is_available_for_donation);
+        setDogs(eligibleDogs);
+        // One eligible dog: select it so the form is ready and Submit is not stuck disabled
+        if (eligibleDogs.length === 1) setSelectedDogId(eligibleDogs[0].id);
       } catch (err) {
         console.error('Error loading respond page:', err);
         setApiError('Failed to load this request.');
@@ -142,6 +145,7 @@ export const RespondToRequestPage: React.FC = () => {
           <div className="card space-y-4">
             <Select
               label="Choose your dog"
+              placeholder="Select a dog..."
               options={[
                 ...dogs.map((dog) => ({
                   value: dog.id,

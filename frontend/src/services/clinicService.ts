@@ -13,6 +13,19 @@ export const clinicService = {
     return response.data;
   },
 
+  /** GET /clinics/me: my clinic, or null (404) when staff has not registered one yet */
+  async getMyClinic(): Promise<Clinic | null> {
+    try {
+      const response = await apiClient.get<Clinic>(API_ENDPOINTS.CLINIC_ME);
+      return response.data;
+    } catch (err) {
+      if ((err as { response?: { status?: number } })?.response?.status === 404) {
+        return null;
+      }
+      throw err;
+    }
+  },
+
   /** T-401: public */
   async getClinic(clinicId: string): Promise<Clinic> {
     const response = await apiClient.get<Clinic>(

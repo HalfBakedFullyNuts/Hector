@@ -36,12 +36,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         { path: '/owner', label: 'Dashboard', icon: '📊' },
         { path: '/owner/requests', label: 'Browse Requests', icon: '🔍' },
         { path: '/owner/responses', label: 'My Responses', icon: '📋' },
+        { path: '/owner/profile', label: 'Location & Profile', icon: '📍' },
       ];
     }
     if (user?.role === UserRole.CLINIC_STAFF) {
       return [
         { path: '/clinic', label: 'Dashboard', icon: '📊' },
         { path: '/clinic/requests/new', label: 'New Request', icon: '🩸' },
+        { path: '/clinic/profile', label: 'Clinic Profile', icon: '🏥' },
       ];
     }
     if (user?.role === UserRole.ADMIN) {
@@ -49,6 +51,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         { path: '/admin', label: 'Statistics', icon: '📊' },
         { path: '/admin/users', label: 'Users', icon: '👥' },
         { path: '/admin/clinics', label: 'Clinics', icon: '🏥' },
+        { path: '/admin/audit-log', label: 'Audit Log', icon: '📜' },
       ];
     }
     return [];

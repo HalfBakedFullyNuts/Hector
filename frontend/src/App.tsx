@@ -17,12 +17,15 @@ import { DogProfileForm } from './pages/donor/DogProfileForm';
 import { BrowseRequestsPage } from './pages/donor/BrowseRequestsPage';
 import { RespondToRequestPage } from './pages/donor/RespondToRequestPage';
 import { MyResponsesPage } from './pages/donor/MyResponsesPage';
+import { OwnerProfilePage } from './pages/donor/OwnerProfilePage';
 import { ClinicDashboard } from './pages/clinic/ClinicDashboard';
+import { ClinicProfilePage } from './pages/clinic/ClinicProfilePage';
 import { CreateRequestForm } from './pages/clinic/CreateRequestForm';
 import { ClinicRequestDetailPage } from './pages/clinic/ClinicRequestDetailPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminClinicsPage } from './pages/admin/AdminClinicsPage';
 import { AdminStatsDashboard } from './pages/admin/AdminStatsDashboard';
+import { AdminAuditLogPage } from './pages/admin/AdminAuditLogPage';
 import { UserRole } from './types/auth';
 
 function App() {
@@ -121,6 +124,14 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/owner/profile"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.DOG_OWNER]}>
+                <OwnerProfilePage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Clinic Staff routes */}
           <Route
@@ -128,6 +139,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={[UserRole.CLINIC_STAFF]}>
                 <ClinicDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/clinic/profile"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.CLINIC_STAFF]}>
+                <ClinicProfilePage />
               </ProtectedRoute>
             }
           />
@@ -170,6 +189,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
                 <AdminClinicsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/audit-log"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
+                <AdminAuditLogPage />
               </ProtectedRoute>
             }
           />
