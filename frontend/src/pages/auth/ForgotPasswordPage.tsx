@@ -51,7 +51,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 Dev mode token (no SMTP configured): <strong>{devToken}</strong>
               </div>
             )}
-            <Link to="/login" className="block text-center text-primary-blue font-medium hover:underline">
+            <Link to="/login" className="block text-center text-primary-blue-text font-medium hover:underline">
               ← Back to login
             </Link>
           </div>
@@ -75,7 +75,7 @@ export const ForgotPasswordPage: React.FC = () => {
             </Button>
             <Link
               to="/login"
-              className="block text-center text-primary-blue text-sm font-medium hover:underline"
+              className="block text-center text-primary-blue-text text-sm font-medium hover:underline"
             >
               ← Back to login
             </Link>

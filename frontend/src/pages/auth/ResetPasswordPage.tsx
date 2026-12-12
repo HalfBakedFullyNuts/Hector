@@ -96,7 +96,7 @@ export const ResetPasswordPage: React.FC = () => {
 
           <Link
             to="/login"
-            className="block text-center text-primary-blue text-sm font-medium hover:underline"
+            className="block text-center text-primary-blue-text text-sm font-medium hover:underline"
           >
             ← Back to login
           </Link>

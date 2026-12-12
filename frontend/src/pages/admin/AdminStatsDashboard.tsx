@@ -100,7 +100,7 @@ function BarList({ data }: { data: Record<string, number> }) {
           </span>
           <div className="flex-1 h-4 bg-base-off-white rounded-full overflow-hidden">
             <div
-              className="h-full bg-primary-blue rounded-full"
+              className="h-full bg-primary-blue-text rounded-full"
               style={{ width: `${Math.round((value / max) * 100)}%` }}
               role="img"
               aria-label={`${key.replace(/_/g, ' ')}: ${value}`}
@@ -199,9 +199,9 @@ export const AdminStatsDashboard: React.FC = () => {
                 type="button"
                 onClick={() => handlePreset(preset)}
                 aria-pressed={activePreset === preset.id}
-                className={`px-4 py-2 rounded-button text-sm font-medium border transition-colors min-h-11 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-blue ${
+                className={`px-4 py-2 rounded-button text-sm font-medium border transition-colors min-h-11 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-blue-dark ${
                   activePreset === preset.id
-                    ? 'bg-primary-blue text-white border-primary-blue'
+                    ? 'bg-primary-blue-text text-white border-primary-blue-text'
                     : 'bg-white text-text-dark border-border-light hover:bg-base-off-white'
                 }`}
               >
@@ -252,7 +252,7 @@ export const AdminStatsDashboard: React.FC = () => {
         </section>
 
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
             {error}
           </div>
         )}

@@ -129,7 +129,7 @@ export const ClinicRequestDetailPage: React.FC = () => {
       <div className="flex items-center gap-2 shrink-0">
         <a
           href={`mailto:${ownerEmail(response)}?subject=Blood donation for your request`}
-          className="text-primary-blue hover:text-primary-blue-dark text-sm font-medium"
+          className="text-primary-blue-text hover:text-primary-blue-dark text-sm font-medium"
         >
           ✉️ Contact
         </a>

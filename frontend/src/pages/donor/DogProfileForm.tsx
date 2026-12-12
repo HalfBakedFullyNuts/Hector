@@ -362,7 +362,7 @@ export const DogProfileForm: React.FC = () => {
                 id="is_available"
                 checked={isAvailable}
                 onChange={(e) => setIsAvailable(e.target.checked)}
-                className="mt-1 h-4 w-4 text-primary-blue focus:ring-primary-blue border-gray-300 rounded"
+                className="mt-1 h-4 w-4 text-primary-blue-text focus:ring-primary-blue border-gray-300 rounded"
               />
               <div>
                 <label

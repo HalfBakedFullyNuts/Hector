@@ -65,7 +65,7 @@ export const MyResponsesPage: React.FC = () => {
             </p>
             <button
               onClick={() => navigate('/owner/requests')}
-              className="text-primary-blue font-medium hover:underline"
+              className="text-primary-blue-text font-medium hover:underline"
             >
               Browse requests →
             </button>

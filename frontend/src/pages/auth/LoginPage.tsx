@@ -40,7 +40,7 @@ export const LoginPage: React.FC = () => {
       // Redirect based on role
       switch (user.role) {
         case UserRole.ADMIN:
-          navigate('/admin');
+          navigate('/manage');
           break;
         case UserRole.CLINIC_STAFF:
           navigate('/clinic');
@@ -106,7 +106,7 @@ export const LoginPage: React.FC = () => {
           <div className="text-right">
             <Link
               to="/forgot-password"
-              className="text-sm text-primary-blue hover:text-primary-blue-dark"
+              className="text-sm text-primary-blue-text hover:text-primary-blue-dark"
             >
               Forgot password?
             </Link>
@@ -122,7 +122,7 @@ export const LoginPage: React.FC = () => {
             Don't have an account?{' '}
             <Link
               to="/register"
-              className="text-primary-blue hover:text-primary-blue-dark font-medium"
+              className="text-primary-blue-text hover:text-primary-blue-dark font-medium"
             >
               Register here
             </Link>

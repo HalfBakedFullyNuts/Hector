@@ -111,6 +111,27 @@ describe('AdminAuditLogPage', () => {
     expect(mocks.getAuditLog).toHaveBeenLastCalledWith(25, 0);
   });
 
+  it('keeps Previous available when a later page comes back empty', async () => {
+    mocks.getAuditLog
+      .mockResolvedValueOnce(makeEntries(25))
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(makeEntries(25));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+
+    expect(await screen.findByText('No more entries on this page.')).toBeInTheDocument();
+    expect(screen.getByText('Page 2')).toBeInTheDocument();
+    const previous = screen.getByRole('button', { name: 'Previous' });
+    expect(previous).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+
+    await user.click(previous);
+    expect(mocks.getAuditLog).toHaveBeenLastCalledWith(25, 0);
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
   it('shows an empty state when there are no entries', async () => {
     mocks.getAuditLog.mockResolvedValue([]);
     renderPage();

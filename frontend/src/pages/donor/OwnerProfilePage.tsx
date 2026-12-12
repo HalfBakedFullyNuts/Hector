@@ -10,6 +10,7 @@ import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { authService } from '../../services/authService';
+import { apiErrorMessage } from '../../utils/apiError';
 
 type Coords = { latitude: number; longitude: number } | null;
 
@@ -66,8 +67,7 @@ export const OwnerProfilePage: React.FC = () => {
       setSaved(true);
     } catch (err) {
       console.error('Error saving profile:', err);
-      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-      setError(typeof detail === 'string' ? detail : 'We could not save your profile. Please try again.');
+      setError(apiErrorMessage(err, 'We could not save your profile. Please try again.'));
     } finally {
       setSaving(false);
     }

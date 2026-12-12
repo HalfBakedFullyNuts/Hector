@@ -3,7 +3,7 @@
  * Filters, pagination (limit 25), enable/disable toggle, delete with confirmation
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 
@@ -14,6 +14,8 @@ import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 
 import { adminService } from '../../services/adminService';
+
+import { useAuth } from '../../hooks/useAuth';
 
 import type { UserWithCounts } from '../../types/admin';
 
@@ -83,9 +85,89 @@ function isAdminUser(user: UserWithCounts): boolean {
   return user.role === UserRole.ADMIN;
 }
 
+/* ---------- Row actions + mobile card (module scope, never defined in render) ---------- */
+
+interface UserActionsProps {
+  user: UserWithCounts;
+  isSelf: boolean;
+  busyId: string | null;
+  onToggle: (user: UserWithCounts) => void;
+  onDelete: (user: UserWithCounts) => void;
+}
+
+const UserActions: React.FC<UserActionsProps> = ({ user, isSelf, busyId, onToggle, onDelete }) => {
+  // An admin must never be able to disable or delete their own account (self-lockout)
+  if (isSelf) {
+    return (
+      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-text-dark w-fit">
+        You
+      </span>
+    );
+  }
+  return (
+    <div className="flex gap-3 items-center">
+      <button
+        type="button"
+        onClick={() => onToggle(user)}
+        disabled={busyId === user.id}
+        className="text-primary-blue-text hover:text-primary-blue-dark text-sm font-medium disabled:opacity-50 min-h-11 px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-blue-dark rounded-button"
+      >
+        {busyId === user.id ? '…' : user.is_active ? 'Disable' : 'Enable'}
+      </button>
+      {!isAdminUser(user) && (
+        <button
+          type="button"
+          onClick={() => onDelete(user)}
+          disabled={busyId === user.id}
+          className="inline-flex items-center gap-1.5 text-red-700 hover:text-red-800 text-sm font-medium disabled:opacity-50 min-h-11 px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded-button"
+        >
+          <TrashIcon className="w-4 h-4" />
+          Delete
+        </button>
+      )}
+    </div>
+  );
+};
+
+const UserCard: React.FC<UserActionsProps> = (props) => {
+  const { user } = props;
+  return (
+    <article className="card p-4 space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium text-text-dark break-all">{user.email}</p>
+          <p className="text-sm text-text-light capitalize">{formatRole(String(user.role))}</p>
+        </div>
+        <StatusBadge active={user.is_active} />
+      </div>
+      <dl className="grid grid-cols-3 gap-2 text-sm">
+        <div>
+          <dt className="text-xs text-text-light uppercase tracking-wide">Dogs</dt>
+          <dd className="font-semibold text-text-dark tabular-nums">{user.dog_count}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-text-light uppercase tracking-wide">Clinics</dt>
+          <dd className="font-semibold text-text-dark tabular-nums">{user.clinic_count}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-text-light uppercase tracking-wide">Joined</dt>
+          <dd className="text-text-dark tabular-nums">
+            {new Date(user.created_at).toLocaleDateString()}
+          </dd>
+        </div>
+      </dl>
+      <UserActions {...props} />
+    </article>
+  );
+};
+
 export const AdminUsersPage: React.FC = () => {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<UserWithCounts[]>([]);
   const [emailSearch, setEmailSearch] = useState('');
+  const [debouncedEmail, setDebouncedEmail] = useState('');
+  const requestSeq = useRef(0);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState('');
   const [activeFilter, setActiveFilter] = useState('');
   const [offset, setOffset] = useState(0);
@@ -95,26 +177,38 @@ export const AdminUsersPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<UserWithCounts | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
 
+  // Debounce the email search (300 ms) and return to the first page
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedEmail(emailSearch.trim());
+      setOffset(0);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [emailSearch]);
+
   const loadUsers = useCallback(async () => {
+    // Out-of-order guard: only the newest request may update state
+    const seq = ++requestSeq.current;
     try {
       setLoading(true);
       setError(null);
-      setUsers(
-        await adminService.getUsers({
-          email: emailSearch || undefined,
-          role: roleFilter || undefined,
-          is_active: activeFilter === '' ? undefined : activeFilter === 'true',
-          limit: PAGE_SIZE,
-          offset,
-        })
-      );
+      const result = await adminService.getUsers({
+        email: debouncedEmail || undefined,
+        role: roleFilter || undefined,
+        is_active: activeFilter === '' ? undefined : activeFilter === 'true',
+        limit: PAGE_SIZE,
+        offset,
+      });
+      if (seq !== requestSeq.current) return;
+      setUsers(result);
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       console.error(err);
       setError('Failed to load users.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, [emailSearch, roleFilter, activeFilter, offset]);
+  }, [debouncedEmail, roleFilter, activeFilter, offset]);
 
   useEffect(() => {
     void loadUsers();
@@ -123,6 +217,7 @@ export const AdminUsersPage: React.FC = () => {
   const closeDeleteModal = useCallback(() => {
     setDeleteTarget(null);
     setDeleteReason('');
+    setDeleteError(null);
   }, []);
 
   // Esc closes the delete confirmation modal
@@ -153,6 +248,7 @@ export const AdminUsersPage: React.FC = () => {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setBusyId(deleteTarget.id);
+    setDeleteError(null);
     try {
       const reason = deleteReason.trim();
       await adminService.deleteUser(deleteTarget.id, reason ? reason : undefined);
@@ -160,7 +256,7 @@ export const AdminUsersPage: React.FC = () => {
       await loadUsers();
     } catch (err) {
       console.error(err);
-      setError('Could not delete this user.');
+      setDeleteError('Could not delete this user. Please try again.');
     } finally {
       setBusyId(null);
     }
@@ -168,59 +264,6 @@ export const AdminUsersPage: React.FC = () => {
 
   const page = Math.floor(offset / PAGE_SIZE) + 1;
   const canGoNext = users.length === PAGE_SIZE;
-
-  const renderActions = (user: UserWithCounts) => (
-    <div className="flex gap-3 items-center">
-      <button
-        type="button"
-        onClick={() => void handleToggle(user)}
-        disabled={busyId === user.id}
-        className="text-primary-blue hover:text-primary-blue-dark text-sm font-medium disabled:opacity-50 min-h-11 px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-blue rounded-button"
-      >
-        {busyId === user.id ? '…' : user.is_active ? 'Disable' : 'Enable'}
-      </button>
-      {!isAdminUser(user) && (
-        <button
-          type="button"
-          onClick={() => setDeleteTarget(user)}
-          disabled={busyId === user.id}
-          className="inline-flex items-center gap-1.5 text-red-600 hover:text-red-700 text-sm font-medium disabled:opacity-50 min-h-11 px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded-button"
-        >
-          <TrashIcon className="w-4 h-4" />
-          Delete
-        </button>
-      )}
-    </div>
-  );
-
-  const UserCard: React.FC<{ user: UserWithCounts }> = ({ user }) => (
-    <article className="card p-4 space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium text-text-dark break-all">{user.email}</p>
-          <p className="text-sm text-text-light capitalize">{formatRole(String(user.role))}</p>
-        </div>
-        <StatusBadge active={user.is_active} />
-      </div>
-      <dl className="grid grid-cols-3 gap-2 text-sm">
-        <div>
-          <dt className="text-xs text-text-light uppercase tracking-wide">Dogs</dt>
-          <dd className="font-semibold text-text-dark tabular-nums">{user.dog_count}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-text-light uppercase tracking-wide">Clinics</dt>
-          <dd className="font-semibold text-text-dark tabular-nums">{user.clinic_count}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-text-light uppercase tracking-wide">Joined</dt>
-          <dd className="text-text-dark tabular-nums">
-            {new Date(user.created_at).toLocaleDateString()}
-          </dd>
-        </div>
-      </dl>
-      {renderActions(user)}
-    </article>
-  );
 
   return (
     <DashboardLayout>
@@ -237,10 +280,7 @@ export const AdminUsersPage: React.FC = () => {
               label="Search by email"
               placeholder="e.g., @example.com"
               value={emailSearch}
-              onChange={(e) => {
-                setEmailSearch(e.target.value);
-                setOffset(0);
-              }}
+              onChange={(e) => setEmailSearch(e.target.value)}
             />
           </div>
           <Select
@@ -273,7 +313,7 @@ export const AdminUsersPage: React.FC = () => {
         </div>
 
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
             {error}
           </div>
         )}
@@ -314,7 +354,15 @@ export const AdminUsersPage: React.FC = () => {
                       <td className="py-3 px-4">
                         <StatusBadge active={user.is_active} />
                       </td>
-                      <td className="py-3 px-4">{renderActions(user)}</td>
+                      <td className="py-3 px-4">
+                        <UserActions
+                          user={user}
+                          isSelf={user.id === currentUser?.id}
+                          busyId={busyId}
+                          onToggle={(u) => void handleToggle(u)}
+                          onDelete={setDeleteTarget}
+                        />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -327,7 +375,14 @@ export const AdminUsersPage: React.FC = () => {
             {/* Mobile cards */}
             <div className="md:hidden space-y-4">
               {users.map((user) => (
-                <UserCard key={user.id} user={user} />
+                <UserCard
+                  key={user.id}
+                  user={user}
+                  isSelf={user.id === currentUser?.id}
+                  busyId={busyId}
+                  onToggle={(u) => void handleToggle(u)}
+                  onDelete={setDeleteTarget}
+                />
               ))}
               {users.length === 0 && (
                 <div className="card p-6 text-text-light text-center">
@@ -365,7 +420,7 @@ export const AdminUsersPage: React.FC = () => {
         {/* Delete confirmation modal */}
         {deleteTarget && (
           <div
-            className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center p-4 z-50"
+            className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50"
             onClick={closeDeleteModal}
           >
             <div
@@ -399,6 +454,14 @@ export const AdminUsersPage: React.FC = () => {
                   onChange={(e) => setDeleteReason(e.target.value)}
                 />
               </div>
+              {deleteError && (
+                <div
+                  role="alert"
+                  className="mb-4 p-3 bg-red-50 border border-red-200 rounded-input text-sm text-red-700"
+                >
+                  {deleteError}
+                </div>
+              )}
               <div className="flex gap-3 justify-end">
                 <Button variant="secondary" onClick={closeDeleteModal}>
                   Cancel

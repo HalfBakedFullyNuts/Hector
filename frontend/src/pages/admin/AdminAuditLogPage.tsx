@@ -259,7 +259,7 @@ export const AdminAuditLogPage: React.FC = () => {
         </div>
 
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700 flex items-center justify-between gap-4">
+          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700 flex items-center justify-between gap-4">
             <span>{error}</span>
             <Button variant="secondary" onClick={() => void load()}>
               Retry
@@ -269,38 +269,48 @@ export const AdminAuditLogPage: React.FC = () => {
 
         {loading ? (
           <Spinner label="Loading audit log..." />
-        ) : entries.length === 0 && !error ? (
+        ) : entries.length === 0 && offset === 0 && !error ? (
           <div className="card p-8 text-center text-text-light">
             No audit entries yet. Privileged actions will appear here.
           </div>
         ) : (
           <>
-            {/* Desktop table */}
-            <div className="hidden md:block card overflow-x-auto">
-              <table className="w-full text-left min-w-[860px]">
-                <thead>
-                  <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-text-light">
-                    <th scope="col" className="py-3 px-4">Timestamp</th>
-                    <th scope="col" className="py-3 px-4">Action</th>
-                    <th scope="col" className="py-3 px-4">Target</th>
-                    <th scope="col" className="py-3 px-4">Actor</th>
-                    <th scope="col" className="py-3 px-4">Details</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((entry) => (
-                    <EntryRow key={entry.id} entry={entry} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {entries.length === 0 && (
+              <div className="card p-8 text-center text-text-light" role="status">
+                No more entries on this page.
+              </div>
+            )}
 
-            {/* Mobile cards */}
-            <div className="md:hidden space-y-4">
-              {entries.map((entry) => (
-                <EntryCard key={entry.id} entry={entry} />
-              ))}
-            </div>
+            {entries.length > 0 && (
+              <>
+                {/* Desktop table */}
+                <div className="hidden md:block card overflow-x-auto">
+                  <table className="w-full text-left min-w-[860px]">
+                    <thead>
+                      <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-text-light">
+                        <th scope="col" className="py-3 px-4">Timestamp</th>
+                        <th scope="col" className="py-3 px-4">Action</th>
+                        <th scope="col" className="py-3 px-4">Target</th>
+                        <th scope="col" className="py-3 px-4">Actor</th>
+                        <th scope="col" className="py-3 px-4">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {entries.map((entry) => (
+                        <EntryRow key={entry.id} entry={entry} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile cards */}
+                <div className="md:hidden space-y-4">
+                  {entries.map((entry) => (
+                    <EntryCard key={entry.id} entry={entry} />
+                  ))}
+                </div>
+              </>
+            )}
 
             {/* Pagination */}
             <nav

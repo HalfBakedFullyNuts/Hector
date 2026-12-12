@@ -77,6 +77,8 @@ export const BrowseRequestsPage: React.FC = () => {
     sortParam === 'date' ? 'date' : sortParam === 'distance' && hasCoords ? 'distance' : 'urgency';
 
   const [searchInput, setSearchInput] = useState(q);
+  const [cityInput, setCityInput] = useState(city);
+  const [locationMessage, setLocationMessage] = useState<string | null>(null);
 
   /** Update URL params; any filter change returns to page 1 unless `page` is given */
   const updateParams = useCallback(
@@ -104,6 +106,14 @@ export const BrowseRequestsPage: React.FC = () => {
     const timer = setTimeout(() => updateParams({ q: trimmed }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchInput, q, updateParams]);
+
+  // Debounce the city filter the same way
+  useEffect(() => {
+    const trimmed = cityInput.trim();
+    if (trimmed === city) return;
+    const timer = setTimeout(() => updateParams({ city: trimmed }), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [cityInput, city, updateParams]);
 
   const fetchCompatibleIds = useCallback(async (myDogs: DogProfile[]) => {
     // Mark requests compatible with any of my available dogs (bounded)
@@ -168,6 +178,8 @@ export const BrowseRequestsPage: React.FC = () => {
 
   const clearFilters = () => {
     setSearchInput('');
+    setCityInput('');
+    setLocationMessage(null);
     setSearchParams(new URLSearchParams(), { replace: true });
   };
 
@@ -179,12 +191,38 @@ export const BrowseRequestsPage: React.FC = () => {
   };
 
   const handleUseMyLocation = () => {
-    navigator.geolocation?.getCurrentPosition((pos) => {
-      updateParams({
-        lat: String(pos.coords.latitude),
-        lng: String(pos.coords.longitude),
-      });
-    });
+    if (!navigator.geolocation) {
+      setLocationMessage('Your browser does not support location lookup. Set your location on your profile instead.');
+      return;
+    }
+    setLocationMessage(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocationMessage(null);
+        updateParams({
+          lat: String(pos.coords.latitude),
+          lng: String(pos.coords.longitude),
+        });
+      },
+      (err) => {
+        setLocationMessage(
+          err.code === 1
+            ? 'Location permission was denied. Allow location access in your browser, or set your location on your profile.'
+            : 'Your location is unavailable right now. Please try again or set your location on your profile.'
+        );
+      }
+    );
+  };
+
+  /** Keep the distance filter inside the backend range (1-2000 km) */
+  const handleMaxKmChange = (value: string) => {
+    if (value === '') {
+      updateParams({ max_distance_km: '' });
+      return;
+    }
+    const n = Math.round(Number(value));
+    if (Number.isNaN(n)) return;
+    updateParams({ max_distance_km: String(Math.min(2000, Math.max(1, n))) });
   };
 
   const hasNextPage = requests.length >= PAGE_SIZE;
@@ -214,6 +252,7 @@ export const BrowseRequestsPage: React.FC = () => {
             label="Search"
             type="search"
             placeholder="Clinic name, city or patient info"
+            maxLength={200}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
@@ -260,8 +299,9 @@ export const BrowseRequestsPage: React.FC = () => {
               id="filter-city"
               label="Clinic city"
               placeholder="e.g., Berlin"
-              value={city}
-              onChange={(e) => updateParams({ city: e.target.value })}
+              value={cityInput}
+              maxLength={100}
+              onChange={(e) => setCityInput(e.target.value)}
             />
             <Input
               id="filter-needed-before"
@@ -280,6 +320,7 @@ export const BrowseRequestsPage: React.FC = () => {
                 {
                   value: 'distance',
                   label: hasCoords ? 'Nearest first' : 'Nearest first (set location first)',
+                  disabled: !hasCoords,
                 },
               ]}
               value={sort}
@@ -296,7 +337,7 @@ export const BrowseRequestsPage: React.FC = () => {
                 max={2000}
                 className="input w-full"
                 value={maxKm}
-                onChange={(e) => updateParams({ max_distance_km: e.target.value })}
+                onChange={(e) => handleMaxKmChange(e.target.value)}
                 disabled={!hasCoords}
                 aria-describedby={hasCoords ? undefined : 'filter-distance-help'}
               />
@@ -311,6 +352,11 @@ export const BrowseRequestsPage: React.FC = () => {
               <Button type="button" variant="secondary" className="min-h-[44px]" onClick={handleUseMyLocation} fullWidth>
                 📍 {latParam && lngParam ? 'Location set ✓' : 'Use my location'}
               </Button>
+              {locationMessage && (
+                <p id="location-status" role="status" className="mt-2 text-sm text-amber-800">
+                  {locationMessage}
+                </p>
+              )}
             </div>
           </div>
         </form>

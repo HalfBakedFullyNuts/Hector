@@ -103,7 +103,7 @@ describe('AdminClinicsPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
 
-    expect(mocks.approveClinic).toHaveBeenCalledWith('c1', expect.any(String));
+    expect(mocks.approveClinic).toHaveBeenCalledWith('c1');
   });
 
   it('requires a non-empty rejection reason with an inline validation message', async () => {

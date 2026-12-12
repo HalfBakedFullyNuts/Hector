@@ -23,7 +23,7 @@ export const HeroSection: React.FC = () => {
           <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
             <Link
               to="/register"
-              className="px-8 py-4 bg-primary-blue hover:bg-primary-blue-dark text-text-dark font-semibold rounded-button text-lg transition-colors"
+              className="px-8 py-4 bg-primary-blue hover:bg-primary-blue-hover text-text-dark font-semibold rounded-button text-lg transition-colors"
             >
               Register Your Dog
             </Link>

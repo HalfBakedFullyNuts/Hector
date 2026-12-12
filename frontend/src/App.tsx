@@ -169,7 +169,7 @@ function App() {
 
           {/* Admin routes */}
           <Route
-            path="/admin"
+            path="/manage"
             element={
               <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
                 <AdminStatsDashboard />
@@ -177,7 +177,7 @@ function App() {
             }
           />
           <Route
-            path="/admin/users"
+            path="/manage/users"
             element={
               <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
                 <AdminUsersPage />
@@ -185,7 +185,7 @@ function App() {
             }
           />
           <Route
-            path="/admin/clinics"
+            path="/manage/clinics"
             element={
               <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
                 <AdminClinicsPage />
@@ -193,7 +193,7 @@ function App() {
             }
           />
           <Route
-            path="/admin/audit-log"
+            path="/manage/audit-log"
             element={
               <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
                 <AdminAuditLogPage />
@@ -215,7 +215,7 @@ function App() {
                   </p>
                   <a
                     href="/"
-                    className="text-primary-blue hover:text-primary-blue-dark font-medium"
+                    className="text-primary-blue-text hover:text-primary-blue-dark font-medium"
                   >
                     Go to Home
                   </a>

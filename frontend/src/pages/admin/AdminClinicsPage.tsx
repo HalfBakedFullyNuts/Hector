@@ -97,6 +97,47 @@ const GpsBadge: React.FC<{ clinic: Clinic }> = ({ clinic }) => {
   );
 };
 
+interface ClinicRowProps {
+  clinic: Clinic;
+  isPending: boolean;
+  busyId: string | null;
+  onApprove: (clinic: Clinic) => void;
+  onReject: (clinic: Clinic) => void;
+}
+
+const ClinicRow: React.FC<ClinicRowProps> = ({
+  clinic,
+  isPending,
+  busyId,
+  onApprove,
+  onReject,
+}) => (
+  <div className="py-4 first:pt-0 last:pb-0 border-b border-gray-100 last:border-0 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div className="min-w-0">
+      <div className="flex items-center gap-2 flex-wrap">
+        <h4 className="font-medium text-text-dark">{clinic.name}</h4>
+        {isPending ? <PendingBadge /> : <ApprovedBadge />}
+      </div>
+      <p className="text-sm text-text-light truncate">
+        {clinic.address}, {clinic.city} {clinic.postal_code} · {clinic.phone} ·{' '}
+        {clinic.email} · {new Date(clinic.created_at).toLocaleDateString()}
+      </p>
+      <div className="mt-1.5">
+        <GpsBadge clinic={clinic} />
+      </div>
+    </div>
+    {isPending && (
+      <div className="flex gap-2 shrink-0">
+        <Button onClick={() => onApprove(clinic)} disabled={busyId === clinic.id}>
+          {busyId === clinic.id ? '…' : 'Approve'}
+        </Button>
+        <Button variant="secondary" onClick={() => onReject(clinic)}>
+          Reject
+        </Button>
+      </div>
+    )}
+  </div>
+);
 export const AdminClinicsPage: React.FC = () => {
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,6 +146,7 @@ export const AdminClinicsPage: React.FC = () => {
   const [rejectTarget, setRejectTarget] = useState<Clinic | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const [rejectError, setRejectError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -128,6 +170,7 @@ export const AdminClinicsPage: React.FC = () => {
     setRejectTarget(null);
     setRejectionReason('');
     setReasonError(null);
+    setRejectError(null);
   }, []);
 
   // Esc closes the reject modal
@@ -143,7 +186,7 @@ export const AdminClinicsPage: React.FC = () => {
   const handleApprove = async (clinic: Clinic) => {
     setBusyId(clinic.id);
     try {
-      await adminService.approveClinic(clinic.id, 'Approved via admin panel');
+      await adminService.approveClinic(clinic.id);
       await load();
     } catch (err) {
       console.error(err);
@@ -161,6 +204,7 @@ export const AdminClinicsPage: React.FC = () => {
       return;
     }
     setReasonError(null);
+    setRejectError(null);
     setBusyId(rejectTarget.id);
     try {
       await adminService.rejectClinic(rejectTarget.id, reason);
@@ -168,7 +212,7 @@ export const AdminClinicsPage: React.FC = () => {
       await load();
     } catch (err) {
       console.error(err);
-      setError('Could not reject this clinic.');
+      setRejectError('Could not reject this clinic. Please try again.');
     } finally {
       setBusyId(null);
     }
@@ -176,37 +220,6 @@ export const AdminClinicsPage: React.FC = () => {
 
   const pending = clinics.filter((c) => !c.is_approved);
   const approved = clinics.filter((c) => c.is_approved);
-
-  const ClinicRow: React.FC<{ clinic: Clinic; isPending: boolean }> = ({
-    clinic,
-    isPending,
-  }) => (
-    <div className="py-4 first:pt-0 last:pb-0 border-b border-gray-100 last:border-0 flex flex-col md:flex-row md:items-center justify-between gap-3">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h4 className="font-medium text-text-dark">{clinic.name}</h4>
-          {isPending ? <PendingBadge /> : <ApprovedBadge />}
-        </div>
-        <p className="text-sm text-text-light truncate">
-          {clinic.address}, {clinic.city} {clinic.postal_code} · {clinic.phone} ·{' '}
-          {clinic.email} · {new Date(clinic.created_at).toLocaleDateString()}
-        </p>
-        <div className="mt-1.5">
-          <GpsBadge clinic={clinic} />
-        </div>
-      </div>
-      {isPending && (
-        <div className="flex gap-2 shrink-0">
-          <Button onClick={() => void handleApprove(clinic)} disabled={busyId === clinic.id}>
-            {busyId === clinic.id ? '…' : 'Approve'}
-          </Button>
-          <Button variant="secondary" onClick={() => setRejectTarget(clinic)}>
-            Reject
-          </Button>
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <DashboardLayout>
@@ -217,7 +230,7 @@ export const AdminClinicsPage: React.FC = () => {
         </div>
 
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
             {error}
           </div>
         )}
@@ -238,7 +251,14 @@ export const AdminClinicsPage: React.FC = () => {
                   <p className="text-text-light">No pending applications.</p>
                 ) : (
                   pending.map((clinic) => (
-                    <ClinicRow key={clinic.id} clinic={clinic} isPending />
+                    <ClinicRow
+                      key={clinic.id}
+                      clinic={clinic}
+                      isPending
+                      busyId={busyId}
+                      onApprove={(c) => void handleApprove(c)}
+                      onReject={setRejectTarget}
+                    />
                   ))
                 )}
               </div>
@@ -253,7 +273,14 @@ export const AdminClinicsPage: React.FC = () => {
                   <p className="text-text-light">No approved clinics yet.</p>
                 ) : (
                   approved.map((clinic) => (
-                    <ClinicRow key={clinic.id} clinic={clinic} isPending={false} />
+                    <ClinicRow
+                      key={clinic.id}
+                      clinic={clinic}
+                      isPending={false}
+                      busyId={busyId}
+                      onApprove={(c) => void handleApprove(c)}
+                      onReject={setRejectTarget}
+                    />
                   ))
                 )}
               </div>
@@ -264,7 +291,7 @@ export const AdminClinicsPage: React.FC = () => {
         {/* Reject confirmation modal */}
         {rejectTarget && (
           <div
-            className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center p-4 z-50"
+            className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50"
             onClick={closeRejectModal}
           >
             <div
@@ -302,11 +329,19 @@ export const AdminClinicsPage: React.FC = () => {
                   }}
                 />
                 {reasonError && (
-                  <p id="rejection-reason-error" className="mt-1.5 text-sm text-red-600" role="alert">
+                  <p id="rejection-reason-error" className="mt-1.5 text-sm text-red-700" role="alert">
                     {reasonError}
                   </p>
                 )}
               </div>
+              {rejectError && (
+                <div
+                  role="alert"
+                  className="mb-4 p-3 bg-red-50 border border-red-200 rounded-input text-sm text-red-700"
+                >
+                  {rejectError}
+                </div>
+              )}
               <div className="flex gap-3 justify-end">
                 <Button variant="secondary" onClick={closeRejectModal}>
                   Cancel

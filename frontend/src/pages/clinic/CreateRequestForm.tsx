@@ -2,8 +2,8 @@
  * Create Donation Request Form (T-902)
  */
 
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,7 +12,10 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Textarea } from '../../components/common/Textarea';
 import { Button } from '../../components/common/Button';
+import { clinicService } from '../../services/clinicService';
 import { donationRequestService } from '../../services/donationRequestService';
+import { apiErrorMessage } from '../../utils/apiError';
+import type { Clinic } from '../../types/clinic';
 import { RequestUrgency } from '../../types/donationRequest';
 import { BloodType } from '../../types/dog';
 
@@ -45,6 +48,27 @@ export const CreateRequestForm: React.FC = () => {
   const navigate = useNavigate();
   const [apiError, setApiError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  // Clinic guard: only an approved clinic may post requests (backend answers 403 otherwise)
+  const [clinic, setClinic] = useState<Clinic | null>(null);
+  const [clinicStatus, setClinicStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    clinicService
+      .getMyClinic()
+      .then((mine) => {
+        if (cancelled) return;
+        setClinic(mine);
+        setClinicStatus('ready');
+      })
+      .catch((err: unknown) => {
+        console.error('Error loading clinic:', err);
+        if (!cancelled) setClinicStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const {
     register,
@@ -73,10 +97,7 @@ export const CreateRequestForm: React.FC = () => {
       setTimeout(() => navigate(`/clinic/requests/${created.id}`), 800);
     } catch (err: unknown) {
       console.error('Error creating request:', err);
-      setApiError(
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'Failed to create request. Please try again.'
-      );
+      setApiError(apiErrorMessage(err, 'Failed to create request. Please try again.'));
     }
   };
 
@@ -108,6 +129,95 @@ export const CreateRequestForm: React.FC = () => {
     );
   }
 
+  if (clinicStatus === 'loading') {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center py-20" role="status">
+          <div
+            className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent"
+            aria-hidden="true"
+          ></div>
+          <p className="ml-4 text-text-light">Checking your clinic…</p>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (clinicStatus === 'error') {
+    return (
+      <DashboardLayout>
+        <div className="p-4 md:p-8 max-w-2xl mx-auto">
+          <div role="alert" className="p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+            We could not check your clinic status. Please refresh the page and try again.
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (clinic === null) {
+    return (
+      <DashboardLayout>
+        <div className="p-4 md:p-8 max-w-2xl mx-auto">
+          <h1 className="text-3xl font-bold text-text-dark mb-4">New Blood Donation Request</h1>
+          <div
+            role="status"
+            className="p-4 rounded-input border border-blue-200 bg-blue-50 text-blue-900 flex flex-col sm:flex-row sm:items-center gap-4"
+          >
+            <div className="flex-1">
+              <p className="font-semibold">Register your clinic first</p>
+              <p className="text-sm">
+                You need a registered clinic before you can post blood donation requests.
+              </p>
+            </div>
+            <Link
+              to="/clinic/profile"
+              className="btn-primary min-h-[44px] inline-flex items-center justify-center text-center"
+            >
+              Register your clinic
+            </Link>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (!clinic.is_approved) {
+    return (
+      <DashboardLayout>
+        <div className="p-4 md:p-8 max-w-2xl mx-auto">
+          <h1 className="text-3xl font-bold text-text-dark mb-4">New Blood Donation Request</h1>
+          <div
+            role="status"
+            className="p-4 rounded-input border border-amber-300 bg-amber-50 text-amber-900 flex flex-col gap-4"
+          >
+            <div>
+              <p className="font-semibold">Pending Approval</p>
+              <p className="text-sm">
+                An administrator is still reviewing {clinic.name}. You can create requests as soon
+                as your clinic is approved.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <Link
+                to="/clinic"
+                className="btn-secondary min-h-[44px] inline-flex items-center justify-center text-center"
+              >
+                Back to dashboard
+              </Link>
+              <Link
+                to="/clinic/profile"
+                className="btn-secondary min-h-[44px] inline-flex items-center justify-center text-center"
+              >
+                Review clinic details
+              </Link>
+            </div>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
       <div className="p-4 md:p-8 max-w-2xl mx-auto">
@@ -121,7 +231,7 @@ export const CreateRequestForm: React.FC = () => {
         </div>
 
         {apiError && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
             {apiError}
           </div>
         )}

@@ -13,6 +13,7 @@ import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { clinicService } from '../../services/clinicService';
+import { apiErrorMessage } from '../../utils/apiError';
 import type { Clinic, ClinicCreate } from '../../types/clinic';
 
 const coordinate = (min: number, max: number, label: string) =>
@@ -73,10 +74,6 @@ function toPayload(data: ClinicFormData): ClinicCreate {
   };
 }
 
-function apiErrorMessage(err: unknown, fallback: string): string {
-  const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-  return typeof detail === 'string' ? detail : fallback;
-}
 
 const StatusBanner: React.FC<{ approved: boolean }> = ({ approved }) =>
   approved ? (

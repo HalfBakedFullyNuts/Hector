@@ -206,6 +206,66 @@ describe('BrowseRequestsPage', () => {
     expect(screen.queryByRole('button', { name: /clear all filters/i })).not.toBeInTheDocument();
   });
 
+  it('disables the "Nearest first" option until coordinates are available', async () => {
+    renderPage();
+    await screen.findByText('Clinic 1');
+    const option = screen.getByRole('option', { name: /nearest first/i });
+    expect(option).toBeDisabled();
+    expect(option).toHaveTextContent(/set location first/i);
+  });
+
+  it('keeps "Nearest first" enabled when saved coordinates exist', async () => {
+    authState.user = { latitude: 52.5, longitude: 13.4 };
+    renderPage();
+    await screen.findByText('Clinic 1');
+    expect(screen.getByRole('option', { name: 'Nearest first' })).toBeEnabled();
+  });
+
+  it('debounces the city filter and caps the search length', async () => {
+    renderPage();
+    await screen.findByText('Clinic 1');
+    const callsBefore = getRequests.mock.calls.length;
+
+    expect(screen.getByLabelText('Search')).toHaveAttribute('maxlength', '200');
+    const city = screen.getByLabelText('Clinic city');
+    fireEvent.change(city, { target: { value: 'Bo' } });
+    fireEvent.change(city, { target: { value: 'Bonn' } });
+    expect(getRequests.mock.calls.length).toBe(callsBefore);
+
+    await waitFor(() => expect(lastParams()).toMatchObject({ city: 'Bonn' }));
+    expect(getRequests.mock.calls.some(([p]) => p?.city === 'Bo')).toBe(false);
+  });
+
+  it('clamps the distance filter to 1-2000 km', async () => {
+    authState.user = { latitude: 52.5, longitude: 13.4 };
+    renderPage();
+    await screen.findByText('Clinic 1');
+
+    const km = screen.getByLabelText('Within (km)');
+    fireEvent.change(km, { target: { value: '99999' } });
+    await waitFor(() => expect(lastParams()).toMatchObject({ max_distance_km: 2000 }));
+    fireEvent.change(km, { target: { value: '0' } });
+    await waitFor(() => expect(lastParams()).toMatchObject({ max_distance_km: 1 }));
+  });
+
+  it('shows an accessible status message when location permission is denied', async () => {
+    const user = userEvent.setup();
+    const getCurrentPosition = vi.fn((_ok: unknown, fail: (e: { code: number }) => void) =>
+      fail({ code: 1 })
+    );
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    renderPage();
+    await screen.findByText('Clinic 1');
+
+    await user.click(screen.getByRole('button', { name: /use my location/i }));
+
+    const message = await screen.findByText(/location permission was denied/i);
+    expect(message).toHaveAttribute('role', 'status');
+  });
+
   it('marks requests that are compatible with my dogs', async () => {
     vi.mocked(dogService.getMyDogs).mockResolvedValue([
       {

@@ -52,7 +52,7 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({
               </Link>
               <Link
                 to="/register"
-                className="px-4 py-2 bg-primary-blue hover:bg-primary-blue-dark text-text-dark font-medium rounded-button transition-colors"
+                className="px-4 py-2 bg-primary-blue hover:bg-primary-blue-hover text-text-dark font-medium rounded-button transition-colors"
               >
                 Register
               </Link>

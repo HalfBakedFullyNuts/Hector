@@ -48,10 +48,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     }
     if (user?.role === UserRole.ADMIN) {
       return [
-        { path: '/admin', label: 'Statistics', icon: '📊' },
-        { path: '/admin/users', label: 'Users', icon: '👥' },
-        { path: '/admin/clinics', label: 'Clinics', icon: '🏥' },
-        { path: '/admin/audit-log', label: 'Audit Log', icon: '📜' },
+        { path: '/manage', label: 'Statistics', icon: '📊' },
+        { path: '/manage/users', label: 'Users', icon: '👥' },
+        { path: '/manage/clinics', label: 'Clinics', icon: '🏥' },
+        { path: '/manage/audit-log', label: 'Audit Log', icon: '📜' },
       ];
     }
     return [];
@@ -70,7 +70,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
               onClick={() => setMenuOpen(false)}
               className={`flex items-center gap-3 px-4 py-2.5 rounded-button transition-colors ${
                 isActive
-                  ? 'bg-primary-blue text-white'
+                  ? 'bg-primary-blue-text text-white'
                   : 'text-text-dark hover:bg-base-off-white'
               }`}
             >
@@ -87,7 +87,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     <div className="min-h-screen bg-base-off-white flex flex-col">
       {/* Mobile top bar */}
       <div className="md:hidden bg-white shadow-sm px-4 py-3 flex items-center justify-between">
-        <Link to="/" className="text-xl font-bold text-primary-blue">Hector</Link>
+        <Link to="/" className="text-xl font-bold text-primary-blue-text">Hector</Link>
         <button
           aria-label="Toggle navigation"
           className="p-2 rounded-button text-text-dark hover:bg-base-off-white"
@@ -114,13 +114,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         {/* Desktop sidebar */}
         <aside className="hidden md:flex w-64 bg-white shadow-sm flex-col">
           <div className="p-6 border-b border-gray-200">
-            <h1 className="text-2xl font-bold text-primary-blue">Hector</h1>
+            <h1 className="text-2xl font-bold text-primary-blue-text">Hector</h1>
             <p className="text-sm text-text-light mt-1">Blood Donation</p>
           </div>
 
           <div className="p-4 border-b border-gray-200">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold bg-primary-blue">
+              <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold bg-primary-blue-text">
                 {user?.email?.[0].toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">

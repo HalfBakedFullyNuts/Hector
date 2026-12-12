@@ -54,7 +54,7 @@ export const RegisterPage: React.FC = () => {
     if (user) {
       switch (user.role) {
         case UserRole.ADMIN:
-          navigate('/admin');
+          navigate('/manage');
           break;
         case UserRole.CLINIC_STAFF:
           navigate('/clinic');
@@ -159,7 +159,7 @@ export const RegisterPage: React.FC = () => {
             Already have an account?{' '}
             <Link
               to="/login"
-              className="text-primary-blue hover:text-primary-blue-dark font-medium"
+              className="text-primary-blue-text hover:text-primary-blue-dark font-medium"
             >
               Sign in here
             </Link>
