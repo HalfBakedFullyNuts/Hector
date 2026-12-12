@@ -14,10 +14,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from hector.auth.dependencies import (
     TOKEN_REVOKED_DETAIL,
     CurrentUser,
-    bearer_scheme,
     is_token_revoked,
+    optional_bearer_scheme,
 )
-from hector.auth.jwt import TokenPayload, create_token_pair, verify_token
+from hector.auth.jwt import (
+    TokenPayload,
+    create_token_pair,
+    decode_token_allow_expired,
+    verify_token,
+)
 from hector.auth.password import hash_password, verify_password
 from hector.config import get_settings
 from hector.database import get_db
@@ -40,10 +45,14 @@ from hector.services.rate_limit import get_login_limiter
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-async def _revoke(db: AsyncSession, payload: TokenPayload) -> None:
-    """Add the token's jti to the denylist; repeat calls are no-ops (T-207)."""
+async def _revoke(db: AsyncSession, payload: TokenPayload) -> bool:
+    """Add the token's jti to the denylist (T-207).
+
+    Returns True when this call revoked the token, False when it was already revoked.
+    Legacy tokens without a jti cannot be keyed, so they report True.
+    """
     if not payload.jti:
-        return  # legacy token without jti: nothing to key the denylist on
+        return True  # legacy token without jti: nothing to key the denylist on
     stmt = (
         pg_insert(RevokedToken)
         .values(
@@ -54,8 +63,19 @@ async def _revoke(db: AsyncSession, payload: TokenPayload) -> None:
             revoked_at=datetime.now(UTC),
         )
         .on_conflict_do_nothing(index_elements=[RevokedToken.jti])
+        .returning(RevokedToken.id)
     )
-    await db.execute(stmt)
+    inserted = (await db.execute(stmt)).scalar_one_or_none()
+    return inserted is not None
+
+
+def _unauthorized(detail: str) -> HTTPException:
+    """Build a 401 response carrying the Bearer challenge header."""
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=detail,
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 @router.post(
@@ -283,6 +303,13 @@ async def refresh_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # Rotation: each refresh token works once. The atomic insert also stops two
+    # concurrent refreshes with the same token from both succeeding.
+    if not await _revoke(db, payload):
+        await db.rollback()
+        raise _unauthorized(TOKEN_REVOKED_DETAIL)
+    await db.commit()
+
     # Generate new token pair
     token_pair = create_token_pair(
         user_id=user.id,
@@ -301,20 +328,26 @@ async def refresh_token(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Log out",
-    description="Revoke the current access token and, optionally, a refresh token (T-207)",
+    description=(
+        "Revoke the current access token and/or a refresh token (T-207). "
+        "Works with an expired access token as long as a valid refresh token is sent."
+    ),
 )
 async def logout(
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(optional_bearer_scheme)],
     body: LogoutRequest | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """
     Revoke the caller's Bearer access token and an optional refresh token.
 
-    Logout is idempotent: an already-revoked access token still returns 204.
+    Logout is idempotent: already-revoked tokens still return 204. An expired (but
+    validly signed) access token still identifies the caller, so a refresh token from
+    the same user is revoked. Without any access token, a valid refresh token alone is
+    enough proof to revoke itself.
 
     Args:
-        credentials: Bearer access token to revoke
+        credentials: Optional Bearer access token to revoke
         body: Optional refresh token to revoke too
         db: Database session
 
@@ -322,30 +355,37 @@ async def logout(
         Empty 204 response
 
     Raises:
-        401: Access token is invalid or expired, or its user no longer exists
+        401: Access token is forged or malformed, no valid token was sent,
+            or the token's user no longer exists
     """
-    access = verify_token(credentials.credentials, expected_type="access")
-    if access is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    user_id = await db.scalar(select(User.id).where(User.id == UUID(access.sub)))
-    if user_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    access: TokenPayload | None = None
+    if credentials is not None:
+        access = decode_token_allow_expired(credentials.credentials, expected_type="access")
+        if access is None:
+            raise _unauthorized("Invalid or expired token")
+    access_live = access is not None and access.exp > int(datetime.now(UTC).timestamp())
 
-    await _revoke(db, access)
-
+    refresh: TokenPayload | None = None
     if body is not None and body.refresh_token:
         refresh = verify_token(body.refresh_token, expected_type="refresh")
         # Only revoke refresh tokens that belong to the same caller
-        if refresh is not None and refresh.sub == access.sub:
-            await _revoke(db, refresh)
+        if refresh is not None and access is not None and refresh.sub != access.sub:
+            refresh = None
+
+    if not access_live and refresh is None:
+        raise _unauthorized("Invalid or expired token")
+
+    owner = access if access is not None else refresh
+    assert owner is not None, "a live access token or a valid refresh token is required"
+    user_id = await db.scalar(select(User.id).where(User.id == UUID(owner.sub)))
+    if user_id is None:
+        raise _unauthorized("User not found")
+
+    if access_live:
+        assert access is not None
+        await _revoke(db, access)
+    if refresh is not None:
+        await _revoke(db, refresh)
 
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -379,9 +419,9 @@ async def update_my_location(
         422: Coordinates out of range or city too long
     """
     assert current_user is not None
-    if update.latitude is not None:
-        current_user.latitude = update.latitude
-    if update.longitude is not None:
+    # Coordinates are a pair; the schema guarantees both-or-neither when either is sent
+    if "latitude" in update.model_fields_set or "longitude" in update.model_fields_set:
+        current_user.latitude = update.latitude  # explicit nulls clear the location
         current_user.longitude = update.longitude
     if "city" in update.model_fields_set:
         current_user.city = update.city  # explicit null or blank clears it

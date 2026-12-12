@@ -69,7 +69,10 @@ async def _clinic_recipients(db: AsyncSession, clinic_id: UUID, clinic_email: st
         await db.scalars(
             select(User.email)
             .join(clinic_staff_association, clinic_staff_association.c.user_id == User.id)
-            .where(clinic_staff_association.c.clinic_id == clinic_id)
+            .where(
+                clinic_staff_association.c.clinic_id == clinic_id,
+                User.is_active == True,  # noqa: E712 - disabled staff get no mail
+            )
             .order_by(User.email)
         )
     ).all()
@@ -228,6 +231,7 @@ async def toggle_user_active(
         Updated user with counts
 
     Raises:
+        400: Admin tried to disable their own account
         403: User is not an admin
         404: User not found
     """
@@ -240,6 +244,13 @@ async def toggle_user_active(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
+        )
+
+    # An admin locking themselves out could leave the platform with no admin
+    if user.id == current_user.id and user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot disable your own account",
         )
 
     # Toggle active status and record who did it (T-701)
@@ -509,14 +520,15 @@ async def approve_clinic(
 
     Raises:
         403: User is not an admin
-        404: Clinic not found
+        404: Clinic not found or already rejected
     """
     # Get clinic
     stmt = select(Clinic).where(Clinic.id == clinic_id)
     result = await db.execute(stmt)
     clinic = result.scalar_one_or_none()
 
-    if not clinic:
+    # Rejected (inactive) clinics must not be half-approved while staying hidden
+    if not clinic or not clinic.is_active:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Clinic not found",
@@ -593,8 +605,10 @@ async def reject_clinic(
             detail="Clinic not found",
         )
 
-    # Soft delete preserves historical requests and responses (T-704)
+    # Soft delete preserves historical requests and responses (T-704);
+    # clearing approval keeps a rejected clinic out of every approved-only query
     clinic.is_active = False
+    clinic.is_approved = False
 
     await _record_action(
         db,

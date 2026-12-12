@@ -13,18 +13,34 @@ def build_geo_page(
     lng: float,
     limit: int,
     offset: int,
+    *,
+    max_distance_km: float | None = None,
+    sort_by_distance: bool = True,
 ) -> list[DonationRequestWithDistance]:
-    """Attach distances, filter/sort nearest-first, and paginate."""
+    """Attach distances, apply the exact radius, optionally sort nearest-first, and paginate.
+
+    Requests whose clinic has no coordinates are dropped when sorting by distance or
+    filtering by radius (their distance is unknown); otherwise they keep a null distance.
+    Input order is preserved when sort_by_distance is False.
+    """
     scored: list[tuple[float, DonationRequestWithDistance]] = []
     for req in requests:
         clinic = req.clinic
         assert clinic is not None, "request must carry its clinic"
+        item = DonationRequestWithDistance.model_validate(req)
+
         if clinic.latitude is None or clinic.longitude is None:
+            if sort_by_distance or max_distance_km is not None:
+                continue
+            scored.append((float("inf"), item))
             continue
 
-        item = DonationRequestWithDistance.model_validate(req)
-        item.distance_km = round(distance_km(lat, lng, clinic.latitude, clinic.longitude), 1)
-        scored.append((item.distance_km, item))
+        exact = distance_km(lat, lng, clinic.latitude, clinic.longitude)
+        if max_distance_km is not None and exact > max_distance_km:
+            continue
+        item.distance_km = round(exact, 1)
+        scored.append((exact, item))
 
-    scored.sort(key=lambda pair: pair[0])
+    if sort_by_distance:
+        scored.sort(key=lambda pair: pair[0])  # stable: SQL order breaks ties
     return [item for _, item in scored[offset : offset + limit]]

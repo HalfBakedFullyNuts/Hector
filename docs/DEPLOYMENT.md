@@ -44,7 +44,7 @@ HECTOR_PORT=8000
 
 # Database
 # POSTGRES_PASSWORD is used by the db container and the app connection string.
-POSTGRES_PASSWORD=<a-long-random-password>
+POSTGRES_PASSWORD=<hex-password-from-openssl-rand-hex-24>
 
 # JWT secret. Generate one with: openssl rand -hex 32
 HECTOR_JWT_SECRET_KEY=<64-hex-chars-from-openssl>
@@ -72,10 +72,22 @@ Generate the JWT secret on the server:
 openssl rand -hex 32
 ```
 
+Generate the database password the same way:
+
+```bash
+openssl rand -hex 24
+```
+
 Notes:
 - Keep `.env.prod` private. Do not commit it.
 - The database URL is built by `docker-compose.prod.yml` from
   `POSTGRES_PASSWORD`. You do not need to set `HECTOR_DATABASE_URL`.
+- Use a hex password for `POSTGRES_PASSWORD` (from `openssl rand -hex 24`).
+  It goes into a connection URL as-is, so characters such as `@`, `:`, `/`,
+  `%`, or `#` can break the connection string.
+- The app trusts `X-Forwarded-*` headers only from private network addresses
+  (the Caddy container). To change this, set `HECTOR_FORWARDED_ALLOW_IPS` in
+  `.env.prod`, for example `HECTOR_FORWARDED_ALLOW_IPS=172.18.0.0/16`.
 
 ### 4. Configure Caddy
 

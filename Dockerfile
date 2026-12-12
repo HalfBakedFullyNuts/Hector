@@ -32,10 +32,12 @@ COPY scripts/docker-entrypoint.sh ./scripts/docker-entrypoint.sh
 # Built SPA from stage 1
 COPY --from=frontend-builder /frontend/dist ./frontend_dist
 
-# Non-root runtime user; owns the media upload directory
+# Non-root runtime user; owns the media upload directory.
+# sed strips CRLF in case the script was checked out on Windows without .gitattributes.
 RUN useradd --create-home --shell /usr/sbin/nologin hector \
     && mkdir -p /app/media \
     && chown -R hector:hector /app/media \
+    && sed -i 's/\r$//' /app/scripts/docker-entrypoint.sh \
     && chmod +x /app/scripts/docker-entrypoint.sh
 
 USER hector

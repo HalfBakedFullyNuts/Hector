@@ -63,6 +63,23 @@ async def create_clinic(
             detail="Only clinic staff can create clinic profiles",
         )
 
+    # Lock the caller's row so concurrent submissions cannot both pass the check
+    await db.execute(select(User.id).where(User.id == current_user.id).with_for_update())
+    existing_clinic_id = await db.scalar(
+        select(Clinic.id)
+        .join(clinic_staff_association, clinic_staff_association.c.clinic_id == Clinic.id)
+        .where(
+            clinic_staff_association.c.user_id == current_user.id,
+            Clinic.is_active == True,  # noqa: E712
+        )
+        .limit(1)
+    )
+    if existing_clinic_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You already have an active clinic profile",
+        )
+
     # Create new clinic
     new_clinic = Clinic(
         name=request.name,
@@ -323,15 +340,19 @@ async def list_clinics(
     stmt = select(Clinic).where(Clinic.is_active == True)  # noqa: E712
 
     # Filter by approval status (only admins see unapproved clinics)
-    if current_user is None or current_user.role != UserRole.ADMIN:
+    is_admin = current_user is not None and current_user.role == UserRole.ADMIN
+    if not is_admin:
         stmt = stmt.where(Clinic.is_approved == True)  # noqa: E712
 
     # Filter by city if provided
     if city:
         stmt = stmt.where(Clinic.city == city)
 
-    # Sort by name alphabetically
-    stmt = stmt.order_by(Clinic.name)
+    # Admins see pending clinics first so the review queue never hides past page 1
+    if is_admin:
+        stmt = stmt.order_by(Clinic.is_approved.asc(), Clinic.name.asc())
+    else:
+        stmt = stmt.order_by(Clinic.name)
 
     # Apply pagination
     stmt = stmt.limit(limit).offset(offset)

@@ -46,6 +46,7 @@ async def send_email(
 ) -> EmailStatus:
     """Deliver an email via SMTP or log mode; always records the attempt."""
     assert recipient and subject and body_text, "recipient/subject/body are required"
+    subject = _single_line(subject)  # the log row matches the header actually sent
 
     settings = get_settings()
     status = await _deliver(settings, recipient, subject, body_text)
@@ -65,6 +66,11 @@ async def send_email(
     return status
 
 
+def _single_line(value: str) -> str:
+    """Collapse CR/LF so user-controlled text (e.g. clinic names) cannot inject headers."""
+    return " ".join(value.replace("\r", " ").replace("\n", " ").split())
+
+
 async def _deliver(settings: Settings, recipient: str, subject: str, body_text: str) -> EmailStatus:
     """Send over SMTP when configured; otherwise print to the service log."""
     if not settings.smtp_host:
@@ -74,7 +80,7 @@ async def _deliver(settings: Settings, recipient: str, subject: str, body_text: 
     message = EmailMessage()
     message["From"] = settings.smtp_from
     message["To"] = recipient
-    message["Subject"] = subject
+    message["Subject"] = _single_line(subject)
     message.set_content(body_text)
 
     try:

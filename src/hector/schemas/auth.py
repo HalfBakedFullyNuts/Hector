@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from hector.models.user import UserRole
 
@@ -161,6 +161,14 @@ class UserProfileUpdate(BaseModel):
         if value is None:
             return None
         return value.strip() or None
+
+    @model_validator(mode="after")
+    def coordinates_come_in_pairs(self) -> "UserProfileUpdate":
+        """Sent coordinates must be both numbers or both null (null clears the location)."""
+        if {"latitude", "longitude"} & self.model_fields_set:
+            if (self.latitude is None) != (self.longitude is None):
+                raise ValueError("Send latitude and longitude together, or both as null")
+        return self
 
 
 # Backward-compatible name used before city support was added

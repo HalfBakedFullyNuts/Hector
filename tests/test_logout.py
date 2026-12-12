@@ -159,11 +159,13 @@ async def test_patch_me_updates_city_and_coordinates(
     assert me["city"] == "Berlin"
 
     # Omitting city keeps it; explicit null clears it
-    kept = await async_client.patch("/auth/me", json={"latitude": 48.1}, headers=headers)
+    kept = await async_client.patch(
+        "/auth/me", json={"latitude": 48.1, "longitude": 11.58}, headers=headers
+    )
     assert kept.json()["city"] == "Berlin" and kept.json()["latitude"] == 48.1
     cleared = await async_client.patch("/auth/me", json={"city": None}, headers=headers)
     assert cleared.json()["city"] is None
-    assert cleared.json()["longitude"] == 13.405
+    assert cleared.json()["longitude"] == 11.58
 
 
 async def test_patch_me_rejects_overlong_city(

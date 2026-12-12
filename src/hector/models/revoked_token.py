@@ -38,6 +38,7 @@ class RevokedToken(BaseModel):
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
+        index=True,
         doc="Original token expiry; rows past this time can be purged",
     )
 

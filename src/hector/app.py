@@ -40,11 +40,14 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if settings.environment != "test":
         from hector.database import get_session_factory
         from hector.jobs.expire_requests import expire_overdue_requests
+        from hector.jobs.purge_revoked_tokens import purge_expired_revoked_tokens
 
         async def _sweep() -> None:
             factory = get_session_factory()
             async with factory() as session:
                 await expire_overdue_requests(session)
+            async with factory() as session:
+                await purge_expired_revoked_tokens(session)
 
         try:
             await _sweep()
@@ -138,6 +141,9 @@ def _mount_frontend(app: FastAPI, dist_dir: str | None) -> None:
     # Registered after the API routers, so real API routes always match first.
     @app.get("/{full_path:path}", include_in_schema=False)
     async def _spa_fallback(full_path: str) -> FileResponse:
+        # NUL bytes make Path.resolve() raise; treat them as a plain miss
+        if "\x00" in full_path:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
         first_segment = full_path.split("/", 1)[0]
         # Unknown API paths and missing build assets must 404, not return index.html
         if first_segment in API_PATH_PREFIXES or first_segment == "assets":

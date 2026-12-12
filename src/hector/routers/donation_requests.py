@@ -12,7 +12,9 @@ from sqlalchemy.orm import selectinload
 
 from hector.auth.dependencies import CurrentUser, RoleChecker
 from hector.database import get_db
+from hector.geo_compat import GEO_WINDOW_LIMIT, build_geo_page
 from hector.models.clinic import Clinic
+from hector.models.clinic_staff import clinic_staff_association
 from hector.models.dog_profile import BloodType, DogProfile
 from hector.models.donation_request import BloodDonationRequest, RequestStatus, RequestUrgency
 from hector.models.donation_response import DonationResponse, ResponseStatus
@@ -32,7 +34,7 @@ from hector.schemas.donation_response import (
     DonationResponseWithDetails,
 )
 from hector.services.compatibility import compatibility_score
-from hector.services.geo import bounding_box, distance_km
+from hector.services.geo import bounding_box
 from hector.services.notifications import notify_clinic_of_response, notify_compatible_owners
 
 router = APIRouter(prefix="/requests", tags=["donation_requests"])
@@ -84,20 +86,23 @@ async def create_donation_request(
             detail="Only clinic staff can create donation requests",
         )
 
-    # Get user's clinic (staff must be linked to a clinic)
-
-    stmt = select(User).where(User.id == current_user.id).options(selectinload(User.clinics))
-    result = await db.execute(stmt)
-    user_with_clinics = result.scalar_one()
-
-    if not user_with_clinics.clinics:
+    # Only an active, admin-approved clinic may post requests
+    clinic_id = await db.scalar(
+        select(Clinic.id)
+        .join(clinic_staff_association, clinic_staff_association.c.clinic_id == Clinic.id)
+        .where(
+            clinic_staff_association.c.user_id == current_user.id,
+            Clinic.is_active == True,  # noqa: E712
+            Clinic.is_approved == True,  # noqa: E712
+        )
+        .order_by(Clinic.created_at)
+        .limit(1)
+    )
+    if clinic_id is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You must be linked to a clinic to create donation requests",
+            detail="Your clinic must be approved by an administrator before posting requests",
         )
-
-    # Use the first clinic (staff typically belong to one clinic)
-    clinic_id = user_with_clinics.clinics[0].id
 
     # Create new donation request
     new_request = BloodDonationRequest(
@@ -329,10 +334,15 @@ async def list_compatible_requests(
             detail="Dog is not eligible for donation (check weight, age, and last donation date)",
         )
 
-    # Build query for OPEN requests with clinic relationship
+    # Build query for OPEN requests from visible (active + approved) clinics
     requests_stmt = (
         select(BloodDonationRequest)
-        .where(BloodDonationRequest.status == RequestStatus.OPEN)
+        .join(Clinic, BloodDonationRequest.clinic_id == Clinic.id)
+        .where(
+            BloodDonationRequest.status == RequestStatus.OPEN,
+            Clinic.is_approved == True,  # noqa: E712
+            Clinic.is_active == True,  # noqa: E712
+        )
         .options(selectinload(BloodDonationRequest.clinic))
     )
 
@@ -427,10 +437,13 @@ async def list_donation_requests(
     ),
     blood_type: str | None = Query(
         None,
+        max_length=200,
         description="Blood type needed; one value or comma-separated (e.g. DEA_1_1_NEGATIVE)",
     ),
     urgency: RequestUrgency | None = Query(None, description="Filter by urgency level"),
-    city: str | None = Query(None, description="Filter by clinic city"),
+    city: str | None = Query(
+        None, max_length=100, description="Filter by clinic city (case-insensitive)"
+    ),
     needed_before: datetime | None = Query(
         None, description="Only requests needed on or before this time"
     ),
@@ -480,10 +493,15 @@ async def list_donation_requests(
     """
     blood_types = _parse_blood_types(blood_type)
 
-    # Every request has a clinic (non-null FK), so the inner join keeps all rows
+    # Every request has a clinic (non-null FK), so the inner join keeps all rows.
+    # Pending or rejected clinics never leak into the public listing.
     stmt = (
         select(BloodDonationRequest)
         .join(Clinic, BloodDonationRequest.clinic_id == Clinic.id)
+        .where(
+            Clinic.is_approved == True,  # noqa: E712
+            Clinic.is_active == True,  # noqa: E712
+        )
         .options(selectinload(BloodDonationRequest.clinic))
     )
 
@@ -514,8 +532,8 @@ async def list_donation_requests(
         stmt = stmt.where(BloodDonationRequest.needed_by_date >= after)
 
     if city:
-        stmt = stmt.where(Clinic.city == city)
-    elif lat is not None and lng is not None and max_distance_km is not None:
+        stmt = stmt.where(func.lower(Clinic.city) == city.strip().lower())
+    if lat is not None and lng is not None and max_distance_km is not None:
         # SQL bounding-box prefilter; exact Haversine applied below (T-1004)
         lat_min, lat_max, lng_min, lng_max = bounding_box(lat, lng, max_distance_km)
         stmt = stmt.where(
@@ -542,25 +560,26 @@ async def list_donation_requests(
         result = await db.execute(stmt)
         return [DonationRequestWithDistance.model_validate(r) for r in result.scalars().all()]
 
-    if sort in (None, "distance"):
-        # Geo mode: fetch a bounded window, filter+sort by exact distance (T-1004)
-        stmt = stmt.limit(500)
-        result = await db.execute(stmt)
-        from hector.geo_compat import build_geo_page
+    by_distance = sort in (None, "distance")
+    if by_distance or max_distance_km is not None:
+        # Exact distance work happens in Python, so page after the radius filter
+        stmt = stmt.limit(GEO_WINDOW_LIMIT)
+        page_limit, page_offset = limit, offset
+    else:
+        # Urgency/date sort without a radius: SQL paging stays exact
+        stmt = stmt.limit(limit).offset(offset)
+        page_limit, page_offset = limit, 0
 
-        return build_geo_page(list(result.scalars().all()), lat, lng, limit, offset)
-
-    # Coordinates with urgency/date sort: keep SQL order, attach distances when known
-    stmt = stmt.limit(limit).offset(offset)
     result = await db.execute(stmt)
-    items: list[DonationRequestWithDistance] = []
-    for req in result.scalars().all():
-        item = DonationRequestWithDistance.model_validate(req)
-        clinic = req.clinic
-        if clinic.latitude is not None and clinic.longitude is not None:
-            item.distance_km = round(distance_km(lat, lng, clinic.latitude, clinic.longitude), 1)
-        items.append(item)
-    return items
+    return build_geo_page(
+        list(result.scalars().all()),
+        lat,
+        lng,
+        page_limit,
+        page_offset,
+        max_distance_km=max_distance_km,
+        sort_by_distance=by_distance,
+    )
 
 
 @router.get(
