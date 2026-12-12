@@ -1,0 +1,54 @@
+# Production stack for Hector: PostgreSQL + FastAPI app + Caddy (TLS).
+# 1. Copy .env.example to .env.prod and fill in real values (incl. POSTGRES_PASSWORD).
+# 2. Copy Caddyfile.example to Caddyfile and set your domain.
+# 3. Start with: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+# See docs/DEPLOYMENT.md for the full setup guide.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hector
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: hector
+    volumes:
+      - hector_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hector -d hector"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env.prod
+    environment:
+      HECTOR_DATABASE_URL: postgresql+asyncpg://hector:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/hector
+    volumes:
+      - hector_media:/app/media
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  hector_pgdata:
+  hector_media:
+  caddy_data:
+  caddy_config:
