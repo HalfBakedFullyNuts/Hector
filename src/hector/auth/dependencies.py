@@ -10,10 +10,49 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from hector.auth.jwt import verify_token
 from hector.database import get_db
+from hector.models.revoked_token import RevokedToken
 from hector.models.user import User, UserRole
 
 # HTTP Bearer token security scheme
 bearer_scheme = HTTPBearer()
+# Same scheme, but missing credentials yield None instead of 403 (public endpoints)
+optional_bearer_scheme = HTTPBearer(auto_error=False)
+
+TOKEN_REVOKED_DETAIL = "Token has been revoked"
+
+
+def _unauthorized(detail: str) -> HTTPException:
+    """Build a 401 response carrying the Bearer challenge header."""
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=detail,
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+async def is_token_revoked(db: AsyncSession, jti: str) -> bool:
+    """Return True when a token with this jti was revoked (legacy tokens lack a jti)."""
+    if not jti:
+        return False
+    found = await db.scalar(select(RevokedToken.id).where(RevokedToken.jti == jti))
+    return found is not None
+
+
+async def _user_from_access_token(token: str, db: AsyncSession) -> User:
+    """Validate an access token (signature, type, revocation) and load its active user."""
+    payload = verify_token(token, expected_type="access")
+    if not payload:
+        raise _unauthorized("Invalid or expired token")
+
+    if await is_token_revoked(db, payload.jti):
+        raise _unauthorized(TOKEN_REVOKED_DETAIL)
+
+    user = await db.scalar(select(User).where(User.id == payload.sub))
+    if not user:
+        raise _unauthorized("User not found")
+    if not user.is_active:
+        raise _unauthorized("User account is inactive")
+    return user
 
 
 async def get_current_user(
@@ -31,44 +70,32 @@ async def get_current_user(
         Current authenticated user
 
     Raises:
-        401: Invalid or expired token, or user not found
+        401: Invalid, expired, or revoked token, or user not found/inactive
     """
-    token = credentials.credentials
-
-    # Verify and decode token
-    payload = verify_token(token, expected_type="access")
-    if not payload:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    # Get user from database
-    stmt = select(User).where(User.id == payload.sub)
-    result = await db.execute(stmt)
-    user = result.scalar_one_or_none()
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    # Check if user is active
-    if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account is inactive",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    return user
+    return await _user_from_access_token(credentials.credentials, db)
 
 
-# Type alias for annotating dependencies
+async def get_optional_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(optional_bearer_scheme)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> User | None:
+    """
+    Resolve the caller when a valid Bearer token is sent; otherwise return None.
+
+    Public endpoints use this to unlock extra data for signed-in users without
+    rejecting anonymous callers. Invalid or revoked tokens count as anonymous.
+    """
+    if credentials is None:
+        return None
+    try:
+        return await _user_from_access_token(credentials.credentials, db)
+    except HTTPException:
+        return None
+
+
+# Type aliases for annotating dependencies
 CurrentUser = Annotated[User, Depends(get_current_user)]
+OptionalCurrentUser = Annotated[User | None, Depends(get_optional_current_user)]
 
 
 class RoleChecker:

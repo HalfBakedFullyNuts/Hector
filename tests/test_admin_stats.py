@@ -78,7 +78,7 @@ async def test_stats_date_filters_exclude_out_of_range(
     headers = {"Authorization": f"Bearer {token}"}
 
     start = dt.now(UTC) - timedelta(days=5)
-    end = dt.now(UTC)
+    end = dt.now(UTC) + timedelta(seconds=5)  # absorb DB/host clock skew
     filtered = await async_client.get(
         "/admin/stats",
         params={"start_date": start.isoformat(), "end_date": end.isoformat()},

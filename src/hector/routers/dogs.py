@@ -359,7 +359,7 @@ async def upload_dog_photo(
         photo_url = await apply_photo_upload(db, dog, file.content_type, data, get_media_dir())
     except PhotoValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from None
 

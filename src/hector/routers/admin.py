@@ -1,5 +1,6 @@
 """Admin endpoints for platform management."""
 
+import logging
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
@@ -15,6 +16,7 @@ from hector.database import get_db
 from hector.models.audit_log import AuditLog
 from hector.models.base import BaseModel
 from hector.models.clinic import Clinic
+from hector.models.clinic_staff import clinic_staff_association
 from hector.models.dog_profile import DogProfile
 from hector.models.donation_request import BloodDonationRequest
 from hector.models.donation_response import DonationResponse, ResponseStatus
@@ -29,6 +31,9 @@ from hector.schemas.admin import (
     UserWithCounts,
 )
 from hector.schemas.clinic import ClinicResponse
+from hector.services.email import send_email
+
+LOG = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -56,6 +61,54 @@ async def _record_action(
             details=details,
         )
     )
+
+
+async def _clinic_recipients(db: AsyncSession, clinic_id: UUID, clinic_email: str) -> list[str]:
+    """Clinic contact email plus linked staff emails, deduplicated case-insensitively."""
+    staff_emails = (
+        await db.scalars(
+            select(User.email)
+            .join(clinic_staff_association, clinic_staff_association.c.user_id == User.id)
+            .where(clinic_staff_association.c.clinic_id == clinic_id)
+            .order_by(User.email)
+        )
+    ).all()
+    recipients: list[str] = []
+    seen: set[str] = set()
+    for address in [clinic_email, *staff_emails]:
+        key = (address or "").strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            recipients.append(address.strip())
+    return recipients
+
+
+async def _notify_clinic(
+    db: AsyncSession, clinic: Clinic, subject: str, body: str, template: str
+) -> None:
+    """Email every clinic recipient; failures are logged and never fail the request."""
+    # Copy plain values first: a rollback below would expire the ORM instance.
+    clinic_id, clinic_email = clinic.id, clinic.email
+    try:
+        recipients = await _clinic_recipients(db, clinic_id, clinic_email)
+    except Exception as exc:  # noqa: BLE001 - notifications are best-effort
+        LOG.error("clinic notification lookup failed clinic=%s: %s", clinic_id, exc)
+        await db.rollback()
+        return
+    for recipient in recipients:
+        try:
+            await send_email(
+                db,
+                recipient=recipient,
+                subject=subject,
+                body_text=body,
+                template=template,
+                related_type="clinic",
+                related_id=clinic_id,
+            )
+        except Exception as exc:  # noqa: BLE001 - notifications are best-effort
+            LOG.error("clinic notification failed to=%s: %s", recipient, exc)
+            await db.rollback()
 
 
 @router.get(
@@ -336,7 +389,7 @@ async def get_platform_statistics(
     total_users = sum(users_by_role.values())
 
     dogs_total_stmt = _ranged_count(DogProfile.created_at, start_date, end_date)
-    total_dogs = int((await db.execute(dogs_total_stmt)).scalar() or 0)
+    total_dogs = int((await db.scalar(dogs_total_stmt)) or 0)
 
     clinics_by_flag = await _count_grouped(
         db, Clinic, Clinic.is_approved, Clinic.created_at, start_date, end_date
@@ -422,7 +475,11 @@ async def _count_grouped(
     if end_date is not None:
         stmt = stmt.where(created_col <= end_date)
     rows = (await db.execute(stmt)).all()
-    return {str(key): int(value) for key, value in rows}
+    counts: dict[str, int] = {}
+    for key, value in rows:
+        assert isinstance(value, int)
+        counts[str(key)] = value
+    return counts
 
 
 @router.post(
@@ -477,8 +534,21 @@ async def approve_clinic(
         details={"notes": request.approval_notes or ""},
     )
 
-    # TODO: Send email notification to clinic staff
     await db.commit()
+
+    notes = (request.approval_notes or "").strip()
+    notes_block = f"\n\nNotes from the Hector team:\n{notes}" if notes else ""
+    await _notify_clinic(
+        db,
+        clinic,
+        subject=f"Your clinic {clinic.name} is approved on Hector",
+        body=(
+            f"Good news: {clinic.name} is now approved on Hector.\n\n"
+            "Your staff can now create blood donation requests and dog owners "
+            f"can find your clinic.{notes_block}"
+        ),
+        template="clinic_approved",
+    )
     await db.refresh(clinic)
 
     return clinic
@@ -535,8 +605,20 @@ async def reject_clinic(
         details={"reason": request.rejection_reason},
     )
 
-    # TODO: Send email notification to clinic staff with rejection reason
     await db.commit()
+
+    await _notify_clinic(
+        db,
+        clinic,
+        subject=f"Your clinic registration for {clinic.name} was not approved",
+        body=(
+            f"We reviewed the registration for {clinic.name} and could not approve it.\n\n"
+            f"Reason:\n{request.rejection_reason}\n\n"
+            "If you think this is a mistake, contact the Hector team or register again "
+            "with corrected details."
+        ),
+        template="clinic_rejected",
+    )
 
 
 @router.get(

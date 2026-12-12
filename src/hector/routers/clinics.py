@@ -1,5 +1,6 @@
 """Clinic management endpoints."""
 
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -7,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from hector.auth.dependencies import CurrentUser, RoleChecker
+from hector.auth.dependencies import CurrentUser, OptionalCurrentUser, RoleChecker
 from hector.database import get_db
 from hector.models.clinic import Clinic
 from hector.models.clinic_staff import clinic_staff_association
@@ -145,6 +146,50 @@ async def list_my_clinic_requests(
 
 
 @router.get(
+    "/me",
+    response_model=ClinicResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get my clinic profile",
+    description="Return the active clinic linked to the calling staff member",
+)
+async def get_my_clinic(
+    current_user: Annotated[User, Depends(clinic_staff_or_admin)],
+    db: AsyncSession = Depends(get_db),
+) -> Clinic:
+    """
+    Return the caller's linked, active clinic (approved or still pending).
+
+    Args:
+        current_user: Authenticated clinic staff member or admin
+        db: Database session
+
+    Returns:
+        The linked clinic profile
+
+    Raises:
+        403: Caller is not clinic staff or admin
+        404: Caller is not linked to any active clinic
+    """
+    stmt = (
+        select(Clinic)
+        .join(clinic_staff_association, clinic_staff_association.c.clinic_id == Clinic.id)
+        .where(
+            clinic_staff_association.c.user_id == current_user.id,
+            Clinic.is_active == True,  # noqa: E712
+        )
+        .order_by(Clinic.created_at)
+        .limit(1)
+    )
+    clinic = await db.scalar(stmt)
+    if clinic is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No clinic profile registered yet",
+        )
+    return clinic
+
+
+@router.get(
     "/{clinic_id}",
     response_model=ClinicResponse,
     status_code=status.HTTP_200_OK,
@@ -252,20 +297,20 @@ async def update_clinic(
     description="List all approved clinics (admins see all clinics)",
 )
 async def list_clinics(
+    current_user: OptionalCurrentUser,
     city: str | None = Query(None, description="Filter by city"),
     limit: int = Query(50, ge=1, le=100, description="Number of results to return"),
     offset: int = Query(0, ge=0, description="Number of results to skip"),
-    current_user: User | None = Depends(lambda: None),  # Optional authentication
     db: AsyncSession = Depends(get_db),
 ) -> list[Clinic]:
     """
     List all clinics with optional filtering.
 
     Args:
+        current_user: Caller resolved from an optional Bearer token (admins see pending)
         city: Optional city filter
         limit: Maximum number of results
         offset: Number of results to skip
-        current_user: Optional authenticated user (for admin access)
         db: Database session
 
     Returns:
@@ -274,23 +319,11 @@ async def list_clinics(
     Raises:
         None (public endpoint)
     """
-    # Try to get current user if authenticated
-    from hector.auth.dependencies import get_current_user
-
-    try:
-        # Check if we have an Authorization header
-
-        request = db.info.get("request")
-        if request:
-            current_user = await get_current_user(request, db)
-    except Exception:
-        current_user = None
-
     # Build query (soft-deleted clinics are hidden from everyone)
     stmt = select(Clinic).where(Clinic.is_active == True)  # noqa: E712
 
     # Filter by approval status (only admins see unapproved clinics)
-    if not current_user or current_user.role != UserRole.ADMIN:
+    if current_user is None or current_user.role != UserRole.ADMIN:
         stmt = stmt.where(Clinic.is_approved == True)  # noqa: E712
 
     # Filter by city if provided

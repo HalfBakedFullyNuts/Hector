@@ -132,6 +132,15 @@ class Settings(BaseSettings):
         description="Base directory for uploaded dog photos",
     )
 
+    # Optional built frontend (single-page app) served by the API process
+    frontend_dist_dir: str | None = Field(
+        None,
+        description=(
+            "Directory with the built frontend (index.html, assets/); when set, "
+            "non-API GET paths serve the single-page app"
+        ),
+    )
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

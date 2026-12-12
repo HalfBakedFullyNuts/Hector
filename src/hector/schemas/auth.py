@@ -128,12 +128,13 @@ class UserResponse(BaseModel):
     is_verified: bool = Field(..., description="Whether the email has been verified")
     latitude: float | None = Field(None, description="Stored latitude (T-1004)")
     longitude: float | None = Field(None, description="Stored longitude (T-1004)")
+    city: str | None = Field(None, description="Stored city for local match notifications")
     created_at: datetime = Field(..., description="User creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
 
 
-class UserLocationUpdate(BaseModel):
-    """Request schema for updating a user's approximate location (T-1004)."""
+class UserProfileUpdate(BaseModel):
+    """Request schema for updating a user's approximate location and city (T-1004)."""
 
     latitude: float | None = Field(
         None,
@@ -146,6 +147,32 @@ class UserLocationUpdate(BaseModel):
         ge=-180.0,
         le=180.0,
         description="Approximate longitude",
+    )
+    city: str | None = Field(
+        None,
+        max_length=100,
+        description="City used for local match notifications",
+    )
+
+    @field_validator("city")
+    @classmethod
+    def strip_city(cls, value: str | None) -> str | None:
+        """Trim whitespace; a blank city clears the stored value."""
+        if value is None:
+            return None
+        return value.strip() or None
+
+
+# Backward-compatible name used before city support was added
+UserLocationUpdate = UserProfileUpdate
+
+
+class LogoutRequest(BaseModel):
+    """Optional body for logout; include the refresh token to revoke it too."""
+
+    refresh_token: str | None = Field(
+        None,
+        description="Refresh token to revoke along with the current access token",
     )
 
 

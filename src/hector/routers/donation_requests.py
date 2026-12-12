@@ -1,11 +1,11 @@
 """Blood donation request management endpoints."""
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -32,7 +32,7 @@ from hector.schemas.donation_response import (
     DonationResponseWithDetails,
 )
 from hector.services.compatibility import compatibility_score
-from hector.services.geo import bounding_box
+from hector.services.geo import bounding_box, distance_km
 from hector.services.notifications import notify_clinic_of_response, notify_compatible_owners
 
 router = APIRouter(prefix="/requests", tags=["donation_requests"])
@@ -40,6 +40,14 @@ router = APIRouter(prefix="/requests", tags=["donation_requests"])
 # Role checker for clinic staff and admin
 clinic_staff_or_admin = RoleChecker([UserRole.CLINIC_STAFF, UserRole.ADMIN])
 StaffUser = Annotated[User, Depends(clinic_staff_or_admin)]
+
+# CRITICAL first, then URGENT, then ROUTINE
+URGENCY_RANK = case(
+    (BloodDonationRequest.urgency == RequestUrgency.CRITICAL, 0),
+    (BloodDonationRequest.urgency == RequestUrgency.URGENT, 1),
+    (BloodDonationRequest.urgency == RequestUrgency.ROUTINE, 2),
+    else_=3,
+)
 
 
 @router.post(
@@ -351,15 +359,7 @@ async def list_compatible_requests(
             )
 
     # Sort by urgency (CRITICAL first) and then by created_at
-    requests_stmt = requests_stmt.order_by(
-        case(
-            (BloodDonationRequest.urgency == RequestUrgency.CRITICAL, 0),
-            (BloodDonationRequest.urgency == RequestUrgency.URGENT, 1),
-            (BloodDonationRequest.urgency == RequestUrgency.ROUTINE, 2),
-            else_=3,
-        ),
-        BloodDonationRequest.created_at,
-    )
+    requests_stmt = requests_stmt.order_by(URGENCY_RANK, BloodDonationRequest.created_at)
 
     # Apply pagination
     requests_stmt = requests_stmt.limit(limit).offset(offset)
@@ -381,20 +381,69 @@ async def list_compatible_requests(
     return scored
 
 
+def _parse_blood_types(raw: str | None) -> list[BloodType]:
+    """Parse one or more comma-separated blood types; 422 on any unknown value."""
+    if raw is None:
+        return []
+    parts = [part.strip().upper() for part in raw.split(",") if part.strip()]
+    allowed = {member.value for member in BloodType}
+    invalid = [part for part in parts if part not in allowed]
+    if invalid:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                f"Invalid blood_type value(s): {', '.join(invalid)}. "
+                f"Allowed: {', '.join(sorted(allowed))}"
+            ),
+        )
+    return [BloodType(part) for part in dict.fromkeys(parts)]
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    """Treat naive query datetimes as UTC so timestamptz comparisons are safe."""
+    if value is None or value.tzinfo is not None:
+        return value
+    return value.replace(tzinfo=UTC)
+
+
+RequestSort = Literal["urgency", "date", "distance"]
+
+
 @router.get(
     "",
     response_model=list[DonationRequestWithDistance],
     status_code=status.HTTP_200_OK,
     summary="List all open donation requests",
-    description="List all open donation requests with optional filters",
+    description="List donation requests with optional search, filters, and sort (T-1006)",
 )
 async def list_donation_requests(
     status_filter: RequestStatus | None = Query(
         RequestStatus.OPEN, alias="status", description="Filter by status"
     ),
-    blood_type: BloodType | None = Query(None, description="Filter by blood type needed"),
+    q: str | None = Query(
+        None,
+        max_length=200,
+        description="Case-insensitive text search in patient info, clinic name, or clinic city",
+    ),
+    blood_type: str | None = Query(
+        None,
+        description="Blood type needed; one value or comma-separated (e.g. DEA_1_1_NEGATIVE)",
+    ),
     urgency: RequestUrgency | None = Query(None, description="Filter by urgency level"),
     city: str | None = Query(None, description="Filter by clinic city"),
+    needed_before: datetime | None = Query(
+        None, description="Only requests needed on or before this time"
+    ),
+    needed_after: datetime | None = Query(
+        None, description="Only requests needed on or after this time"
+    ),
+    sort: RequestSort | None = Query(
+        None,
+        description=(
+            "urgency (CRITICAL first, then needed-by date), date (needed-by date, soonest "
+            "first), or distance (needs lat/lng). Default: distance with lat/lng, else urgency"
+        ),
+    ),
     lat: float | None = Query(None, ge=-90, le=90, description="Latitude for distance sort"),
     lng: float | None = Query(None, ge=-180, le=180, description="Longitude for distance sort"),
     max_distance_km: float | None = Query(
@@ -405,42 +454,71 @@ async def list_donation_requests(
     db: AsyncSession = Depends(get_db),
 ) -> list[DonationRequestWithDistance]:
     """
-    List all donation requests with optional filtering.
+    List donation requests with optional search, filtering, and sorting.
 
     Args:
         status_filter: Filter by request status (default: OPEN)
-        blood_type: Optional blood type filter
+        q: Optional text search over patient info, clinic name, and clinic city
+        blood_type: Optional blood type filter (single or comma-separated)
         urgency: Optional urgency filter
         city: Optional clinic city filter
+        needed_before: Optional upper bound on needed_by_date (inclusive)
+        needed_after: Optional lower bound on needed_by_date (inclusive)
+        sort: Optional sort order (urgency, date, distance)
+        lat: Optional caller latitude
+        lng: Optional caller longitude
+        max_distance_km: Optional radius around lat/lng
         limit: Maximum number of results
         offset: Number of results to skip
         db: Database session
 
     Returns:
-        List of donation requests with clinic details
+        List of donation requests with clinic details (and distance when lat/lng given)
 
     Raises:
-        None (public endpoint)
+        422: Invalid query parameter values
     """
-    # Build query with clinic relationship
-    stmt = select(BloodDonationRequest).options(selectinload(BloodDonationRequest.clinic))
+    blood_types = _parse_blood_types(blood_type)
+
+    # Every request has a clinic (non-null FK), so the inner join keeps all rows
+    stmt = (
+        select(BloodDonationRequest)
+        .join(Clinic, BloodDonationRequest.clinic_id == Clinic.id)
+        .options(selectinload(BloodDonationRequest.clinic))
+    )
 
     # Apply filters
     if status_filter:
         stmt = stmt.where(BloodDonationRequest.status == status_filter)
 
-    if blood_type:
-        stmt = stmt.where(BloodDonationRequest.blood_type_needed == blood_type)
+    if blood_types:
+        stmt = stmt.where(BloodDonationRequest.blood_type_needed.in_(blood_types))
 
     if urgency:
         stmt = stmt.where(BloodDonationRequest.urgency == urgency)
 
+    search = (q or "").strip()
+    if search:
+        stmt = stmt.where(
+            or_(
+                BloodDonationRequest.patient_info.icontains(search, autoescape=True),
+                Clinic.name.icontains(search, autoescape=True),
+                Clinic.city.icontains(search, autoescape=True),
+            )
+        )
+
+    before, after = _as_utc(needed_before), _as_utc(needed_after)
+    if before is not None:
+        stmt = stmt.where(BloodDonationRequest.needed_by_date <= before)
+    if after is not None:
+        stmt = stmt.where(BloodDonationRequest.needed_by_date >= after)
+
     if city:
-        stmt = stmt.join(Clinic).where(Clinic.city == city)
+        stmt = stmt.where(Clinic.city == city)
     elif lat is not None and lng is not None and max_distance_km is not None:
         # SQL bounding-box prefilter; exact Haversine applied below (T-1004)
         lat_min, lat_max, lng_min, lng_max = bounding_box(lat, lng, max_distance_km)
-        stmt = stmt.join(Clinic).where(
+        stmt = stmt.where(
             Clinic.latitude >= lat_min,
             Clinic.latitude <= lat_max,
         )
@@ -449,29 +527,40 @@ async def list_donation_requests(
         else:  # antimeridian wrap
             stmt = stmt.where((Clinic.longitude >= lng_min) | (Clinic.longitude <= lng_max))
 
-    # Sort by urgency (CRITICAL first) and then by created_at
-    # Custom sorting using CASE statement
-    stmt = stmt.order_by(
-        case(
-            (BloodDonationRequest.urgency == RequestUrgency.CRITICAL, 0),
-            (BloodDonationRequest.urgency == RequestUrgency.URGENT, 1),
-            (BloodDonationRequest.urgency == RequestUrgency.ROUTINE, 2),
-            else_=3,
-        ),
-        BloodDonationRequest.created_at,
-    )
+    if sort == "date":
+        stmt = stmt.order_by(
+            BloodDonationRequest.needed_by_date, URGENCY_RANK, BloodDonationRequest.created_at
+        )
+    else:
+        # Urgency order also feeds the distance sort as a stable tie-breaker
+        stmt = stmt.order_by(
+            URGENCY_RANK, BloodDonationRequest.needed_by_date, BloodDonationRequest.created_at
+        )
 
     if lat is None or lng is None:
         stmt = stmt.limit(limit).offset(offset)
         result = await db.execute(stmt)
         return [DonationRequestWithDistance.model_validate(r) for r in result.scalars().all()]
 
-    # Geo mode: fetch a bounded window, filter+sort by exact distance (T-1004)
-    stmt = stmt.limit(500)
-    result = await db.execute(stmt)
-    from hector.geo_compat import build_geo_page
+    if sort in (None, "distance"):
+        # Geo mode: fetch a bounded window, filter+sort by exact distance (T-1004)
+        stmt = stmt.limit(500)
+        result = await db.execute(stmt)
+        from hector.geo_compat import build_geo_page
 
-    return build_geo_page(list(result.scalars().all()), lat, lng, limit, offset)
+        return build_geo_page(list(result.scalars().all()), lat, lng, limit, offset)
+
+    # Coordinates with urgency/date sort: keep SQL order, attach distances when known
+    stmt = stmt.limit(limit).offset(offset)
+    result = await db.execute(stmt)
+    items: list[DonationRequestWithDistance] = []
+    for req in result.scalars().all():
+        item = DonationRequestWithDistance.model_validate(req)
+        clinic = req.clinic
+        if clinic.latitude is not None and clinic.longitude is not None:
+            item.distance_km = round(distance_km(lat, lng, clinic.latitude, clinic.longitude), 1)
+        items.append(item)
+    return items
 
 
 @router.get(
@@ -576,7 +665,7 @@ async def update_donation_request(
     # Cannot update if FULFILLED or CANCELLED
     if donation_request.status in [RequestStatus.FULFILLED, RequestStatus.CANCELLED]:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Cannot update request with status {donation_request.status}",
         )
 
@@ -647,7 +736,7 @@ async def cancel_donation_request(
     # Cannot cancel if FULFILLED
     if donation_request.status == RequestStatus.FULFILLED:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Cannot cancel a fulfilled request",
         )
 

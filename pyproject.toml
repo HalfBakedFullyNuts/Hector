@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "hector"
 version = "0.1.0"
 description = "FastAPI service skeleton for the Hector project"
-readme = "Readme.md"
+readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [ { name = "Half Baked Fully Nuts" } ]
@@ -23,7 +23,7 @@ dependencies = [
   "PyJWT[crypto]>=2.9,<3",
   "python-multipart>=0.0.9,<1.0",
   "aiosmtplib>=5.1.1,<6",
-  "pillow>=12.3.0,<13",
+  "pillow>=13.0.0,<14",
   "apscheduler>=3.10,<4",
 ]
 
@@ -45,6 +45,7 @@ hector = "hector.cli:main"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
