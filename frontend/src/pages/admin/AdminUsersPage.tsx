@@ -1,21 +1,26 @@
 /**
- * Admin User Management (T-908)
- * Filters, pagination (limit 25), enable/disable toggle, delete with confirmation
+ * Admin-Benutzerverwaltung (T-908)
+ * Filter, Seitennavigation (Limit 25), Aktivieren/Deaktivieren, Löschen mit Bestätigung
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 
+import { AlertBanner } from '../../components/common/AlertBanner';
 import { Input } from '../../components/common/Input';
-
+import { LoadingState } from '../../components/common/LoadingState';
+import { Modal } from '../../components/common/Modal';
+import { PaginationBar } from '../../components/common/PaginationBar';
 import { Select } from '../../components/common/Select';
-
 import { Button } from '../../components/common/Button';
 
 import { adminService } from '../../services/adminService';
 
 import { useAuth } from '../../hooks/useAuth';
+
+import { apiErrorMessage } from '../../utils/apiError';
+import { formatDateDe, formatUserRole } from '../../utils/formatters';
 
 import type { UserWithCounts } from '../../types/admin';
 
@@ -23,7 +28,7 @@ import { UserRole } from '../../types/auth';
 
 const PAGE_SIZE = 25;
 
-/* ---------- Inline SVG icons (aria-hidden, paired with text labels) ---------- */
+/* ---------- Inline-SVG-Icons (aria-hidden, immer mit Text-Label kombiniert) ---------- */
 
 type IconProps = { className?: string };
 
@@ -62,30 +67,26 @@ const TrashIcon: React.FC<IconProps> = ({ className }) => (
   </svg>
 );
 
-/* ---------- Status badge: color always paired with icon + text ---------- */
+/* ---------- Status-Badge: Farbe immer mit Icon + Text kombiniert ---------- */
 
 const StatusBadge: React.FC<{ active: boolean }> = ({ active }) =>
   active ? (
     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 w-fit">
       <CheckIcon className="w-3.5 h-3.5" />
-      Active
+      Aktiv
     </span>
   ) : (
     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700 w-fit">
       <XIcon className="w-3.5 h-3.5" />
-      Disabled
+      Deaktiviert
     </span>
   );
-
-function formatRole(role: string): string {
-  return role.replace(/_/g, ' ');
-}
 
 function isAdminUser(user: UserWithCounts): boolean {
   return user.role === UserRole.ADMIN;
 }
 
-/* ---------- Row actions + mobile card (module scope, never defined in render) ---------- */
+/* ---------- Zeilenaktionen + mobile Karte (Modul-Ebene, nie in Render definieren) ---------- */
 
 interface UserActionsProps {
   user: UserWithCounts;
@@ -96,11 +97,11 @@ interface UserActionsProps {
 }
 
 const UserActions: React.FC<UserActionsProps> = ({ user, isSelf, busyId, onToggle, onDelete }) => {
-  // An admin must never be able to disable or delete their own account (self-lockout)
+  // Ein Admin darf das eigene Konto niemals deaktivieren oder löschen (Selbst-Ausschluss)
   if (isSelf) {
     return (
       <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-text-dark w-fit">
-        You
+        Sie
       </span>
     );
   }
@@ -112,7 +113,7 @@ const UserActions: React.FC<UserActionsProps> = ({ user, isSelf, busyId, onToggl
         disabled={busyId === user.id}
         className="text-primary-blue-text hover:text-primary-blue-dark text-sm font-medium disabled:opacity-50 min-h-11 px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-blue-dark rounded-button"
       >
-        {busyId === user.id ? '…' : user.is_active ? 'Disable' : 'Enable'}
+        {busyId === user.id ? '…' : user.is_active ? 'Deaktivieren' : 'Aktivieren'}
       </button>
       {!isAdminUser(user) && (
         <button
@@ -122,7 +123,7 @@ const UserActions: React.FC<UserActionsProps> = ({ user, isSelf, busyId, onToggl
           className="inline-flex items-center gap-1.5 text-red-700 hover:text-red-800 text-sm font-medium disabled:opacity-50 min-h-11 px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded-button"
         >
           <TrashIcon className="w-4 h-4" />
-          Delete
+          Löschen
         </button>
       )}
     </div>
@@ -136,24 +137,22 @@ const UserCard: React.FC<UserActionsProps> = (props) => {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium text-text-dark break-all">{user.email}</p>
-          <p className="text-sm text-text-light capitalize">{formatRole(String(user.role))}</p>
+          <p className="text-sm text-text-light">{formatUserRole(String(user.role))}</p>
         </div>
         <StatusBadge active={user.is_active} />
       </div>
       <dl className="grid grid-cols-3 gap-2 text-sm">
         <div>
-          <dt className="text-xs text-text-light uppercase tracking-wide">Dogs</dt>
+          <dt className="text-xs text-text-light uppercase tracking-wide">Hunde</dt>
           <dd className="font-semibold text-text-dark tabular-nums">{user.dog_count}</dd>
         </div>
         <div>
-          <dt className="text-xs text-text-light uppercase tracking-wide">Clinics</dt>
+          <dt className="text-xs text-text-light uppercase tracking-wide">Kliniken</dt>
           <dd className="font-semibold text-text-dark tabular-nums">{user.clinic_count}</dd>
         </div>
         <div>
-          <dt className="text-xs text-text-light uppercase tracking-wide">Joined</dt>
-          <dd className="text-text-dark tabular-nums">
-            {new Date(user.created_at).toLocaleDateString()}
-          </dd>
+          <dt className="text-xs text-text-light uppercase tracking-wide">Registriert</dt>
+          <dd className="text-text-dark tabular-nums">{formatDateDe(user.created_at)}</dd>
         </div>
       </dl>
       <UserActions {...props} />
@@ -177,7 +176,7 @@ export const AdminUsersPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<UserWithCounts | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
 
-  // Debounce the email search (300 ms) and return to the first page
+  // E-Mail-Suche debouncen (300 ms) und zur ersten Seite zurücksetzen
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedEmail(emailSearch.trim());
@@ -187,7 +186,7 @@ export const AdminUsersPage: React.FC = () => {
   }, [emailSearch]);
 
   const loadUsers = useCallback(async () => {
-    // Out-of-order guard: only the newest request may update state
+    // Schutz gegen veraltete Antworten: nur die neueste Anfrage darf State setzen
     const seq = ++requestSeq.current;
     try {
       setLoading(true);
@@ -204,7 +203,7 @@ export const AdminUsersPage: React.FC = () => {
     } catch (err) {
       if (seq !== requestSeq.current) return;
       console.error(err);
-      setError('Failed to load users.');
+      setError(apiErrorMessage(err, 'Die Benutzer konnten nicht geladen werden.'));
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
@@ -220,26 +219,18 @@ export const AdminUsersPage: React.FC = () => {
     setDeleteError(null);
   }, []);
 
-  // Esc closes the delete confirmation modal
-  useEffect(() => {
-    if (!deleteTarget) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeDeleteModal();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [deleteTarget, closeDeleteModal]);
-
   const handleToggle = async (user: UserWithCounts) => {
     setBusyId(user.id);
     try {
       await adminService.toggleUserActive(user.id, {
-        reason: user.is_active ? 'Disabled by admin' : 'Re-enabled by admin',
+        reason: user.is_active
+          ? 'Vom Administrator deaktiviert'
+          : 'Vom Administrator wieder aktiviert',
       });
       await loadUsers();
     } catch (err) {
       console.error(err);
-      setError('Could not toggle this account.');
+      setError(apiErrorMessage(err, 'Das Konto konnte nicht umgeschaltet werden.'));
     } finally {
       setBusyId(null);
     }
@@ -256,7 +247,12 @@ export const AdminUsersPage: React.FC = () => {
       await loadUsers();
     } catch (err) {
       console.error(err);
-      setDeleteError('Could not delete this user. Please try again.');
+      setDeleteError(
+        apiErrorMessage(
+          err,
+          'Das Benutzerkonto konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.'
+        )
+      );
     } finally {
       setBusyId(null);
     }
@@ -269,27 +265,27 @@ export const AdminUsersPage: React.FC = () => {
     <DashboardLayout>
       <div className="p-4 md:p-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-text-dark mb-2">User Management</h1>
-          <p className="text-text-light">Oversee platform accounts.</p>
+          <h1 className="text-3xl font-bold text-text-dark mb-2">Benutzerverwaltung</h1>
+          <p className="text-text-light">Platformkonten verwalten.</p>
         </div>
 
-        {/* Filters */}
+        {/* Filter */}
         <div className="card mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
           <div className="lg:col-span-2">
             <Input
-              label="Search by email"
-              placeholder="e.g., @example.com"
+              label="Nach E-Mail suchen"
+              placeholder="z. B. @beispiel.de"
               value={emailSearch}
               onChange={(e) => setEmailSearch(e.target.value)}
             />
           </div>
           <Select
-            label="Role"
+            label="Rolle"
             options={[
-              { value: '', label: 'All roles' },
-              { value: 'dog_owner', label: 'Dog owner' },
-              { value: 'clinic_staff', label: 'Clinic staff' },
-              { value: 'admin', label: 'Admin' },
+              { value: '', label: 'Alle Rollen' },
+              { value: 'dog_owner', label: 'Hundehalter:in' },
+              { value: 'clinic_staff', label: 'Tierklinik' },
+              { value: 'admin', label: 'Administrator' },
             ]}
             value={roleFilter}
             onChange={(e) => {
@@ -300,9 +296,9 @@ export const AdminUsersPage: React.FC = () => {
           <Select
             label="Status"
             options={[
-              { value: '', label: 'All' },
-              { value: 'true', label: 'Active' },
-              { value: 'false', label: 'Disabled' },
+              { value: '', label: 'Alle' },
+              { value: 'true', label: 'Aktiv' },
+              { value: 'false', label: 'Deaktiviert' },
             ]}
             value={activeFilter}
             onChange={(e) => {
@@ -313,30 +309,27 @@ export const AdminUsersPage: React.FC = () => {
         </div>
 
         {error && (
-          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+          <AlertBanner variant="error" className="mb-6">
             {error}
-          </div>
+          </AlertBanner>
         )}
 
         {loading ? (
-          <div className="flex items-center justify-center py-20" role="status">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent"></div>
-            <p className="ml-4 text-text-light">Loading users...</p>
-          </div>
+          <LoadingState label="Benutzer werden geladen…" />
         ) : (
           <>
-            {/* Desktop table */}
+            {/* Desktop-Tabelle */}
             <div className="hidden md:block card overflow-x-auto">
               <table className="w-full text-left min-w-[720px]">
                 <thead>
                   <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-text-light">
-                    <th scope="col" className="py-3 px-4">Email</th>
-                    <th scope="col" className="py-3 px-4">Role</th>
-                    <th scope="col" className="py-3 px-4">Dogs</th>
-                    <th scope="col" className="py-3 px-4">Clinics</th>
-                    <th scope="col" className="py-3 px-4">Joined</th>
+                    <th scope="col" className="py-3 px-4">E-Mail</th>
+                    <th scope="col" className="py-3 px-4">Rolle</th>
+                    <th scope="col" className="py-3 px-4">Hunde</th>
+                    <th scope="col" className="py-3 px-4">Kliniken</th>
+                    <th scope="col" className="py-3 px-4">Registriert</th>
                     <th scope="col" className="py-3 px-4">Status</th>
-                    <th scope="col" className="py-3 px-4" aria-label="Actions" />
+                    <th scope="col" className="py-3 px-4" aria-label="Aktionen" />
                   </tr>
                 </thead>
                 <tbody>
@@ -345,12 +338,10 @@ export const AdminUsersPage: React.FC = () => {
                       <td className="py-3 px-4 font-medium text-text-dark break-all">
                         {user.email}
                       </td>
-                      <td className="py-3 px-4 capitalize">{formatRole(String(user.role))}</td>
+                      <td className="py-3 px-4">{formatUserRole(String(user.role))}</td>
                       <td className="py-3 px-4 tabular-nums">{user.dog_count}</td>
                       <td className="py-3 px-4 tabular-nums">{user.clinic_count}</td>
-                      <td className="py-3 px-4 tabular-nums">
-                        {new Date(user.created_at).toLocaleDateString()}
-                      </td>
+                      <td className="py-3 px-4 tabular-nums">{formatDateDe(user.created_at)}</td>
                       <td className="py-3 px-4">
                         <StatusBadge active={user.is_active} />
                       </td>
@@ -368,11 +359,13 @@ export const AdminUsersPage: React.FC = () => {
                 </tbody>
               </table>
               {users.length === 0 && (
-                <p className="p-6 text-text-light text-center">No users match your filters.</p>
+                <p className="p-6 text-text-light text-center">
+                  Keine Benutzer entsprechen Ihren Filtern.
+                </p>
               )}
             </div>
 
-            {/* Mobile cards */}
+            {/* Mobile Karten */}
             <div className="md:hidden space-y-4">
               {users.map((user) => (
                 <UserCard
@@ -386,98 +379,70 @@ export const AdminUsersPage: React.FC = () => {
               ))}
               {users.length === 0 && (
                 <div className="card p-6 text-text-light text-center">
-                  No users match your filters.
+                  Keine Benutzer entsprechen Ihren Filtern.
                 </div>
               )}
             </div>
 
-            {/* Pagination */}
-            <nav
-              className="mt-6 flex items-center justify-between gap-4"
-              aria-label="User list pagination"
-            >
-              <Button
-                variant="secondary"
-                onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-                disabled={offset === 0 || loading}
-              >
-                Previous
-              </Button>
-              <span className="text-sm text-text-light tabular-nums" aria-live="polite">
-                Page {page}
-              </span>
-              <Button
-                variant="secondary"
-                onClick={() => setOffset((o) => o + PAGE_SIZE)}
-                disabled={!canGoNext || loading}
-              >
-                Next
-              </Button>
-            </nav>
+            {/* Seitennavigation */}
+            <PaginationBar
+              page={page}
+              hasPrevious={offset > 0}
+              hasNext={canGoNext}
+              onPrevious={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
+              onNext={() => setOffset((o) => o + PAGE_SIZE)}
+              disabled={loading}
+            />
           </>
         )}
 
-        {/* Delete confirmation modal */}
-        {deleteTarget && (
-          <div
-            className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50"
-            onClick={closeDeleteModal}
-          >
-            <div
-              className="card max-w-md w-full p-6"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="delete-modal-title"
-              onClick={(e) => e.stopPropagation()}
+        {/* Lösch-Bestätigungsdialog (geteilter, barrierefreier Modal) */}
+        <Modal
+          open={deleteTarget !== null}
+          onClose={closeDeleteModal}
+          titleId="delete-modal-title"
+          title={deleteTarget ? `„${deleteTarget.email}“ löschen?` : ''}
+        >
+          <p className="text-sm text-text-light mb-4">
+            Das Konto und seine Hundeprofile werden deaktiviert (Soft-Delete). Historische Daten
+            bleiben erhalten. Ein Grund ist optional.
+          </p>
+          <div className="mb-4">
+            <label
+              htmlFor="delete-reason"
+              className="block text-sm font-medium text-text-dark mb-1.5"
             >
-              <h3 id="delete-modal-title" className="text-lg font-semibold text-text-dark mb-2">
-                Delete “{deleteTarget.email}”?
-              </h3>
-              <p className="text-sm text-text-light mb-4">
-                This soft-deletes the account and its dogs. Historical data is preserved. A
-                reason is optional.
-              </p>
-              <div className="mb-4">
-                <label
-                  htmlFor="delete-reason"
-                  className="block text-sm font-medium text-text-dark mb-1.5"
-                >
-                  Reason (optional)
-                </label>
-                <textarea
-                  id="delete-reason"
-                  className="input w-full"
-                  rows={3}
-                  placeholder="e.g., Spam account"
-                  value={deleteReason}
-                  autoFocus
-                  onChange={(e) => setDeleteReason(e.target.value)}
-                />
-              </div>
-              {deleteError && (
-                <div
-                  role="alert"
-                  className="mb-4 p-3 bg-red-50 border border-red-200 rounded-input text-sm text-red-700"
-                >
-                  {deleteError}
-                </div>
-              )}
-              <div className="flex gap-3 justify-end">
-                <Button variant="secondary" onClick={closeDeleteModal}>
-                  Cancel
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => void handleDelete()}
-                  disabled={busyId !== null}
-                  className="px-6 py-2.5 rounded-button font-medium bg-red-600 text-white hover:bg-red-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed min-h-11"
-                >
-                  {busyId === deleteTarget.id ? 'Deleting…' : 'Delete User'}
-                </button>
-              </div>
-            </div>
+              Grund (optional)
+            </label>
+            <textarea
+              id="delete-reason"
+              className="input w-full"
+              rows={3}
+              placeholder="z. B. Spam-Konto"
+              value={deleteReason}
+              autoFocus
+              onChange={(e) => setDeleteReason(e.target.value)}
+            />
           </div>
-        )}
+          {deleteError && (
+            <AlertBanner variant="error" className="mb-4">
+              {deleteError}
+            </AlertBanner>
+          )}
+          <div className="flex gap-3 justify-end">
+            <Button variant="secondary" onClick={closeDeleteModal}>
+              Abbrechen
+            </Button>
+            <button
+              type="button"
+              onClick={() => void handleDelete()}
+              disabled={busyId !== null}
+              className="px-6 py-2.5 rounded-button font-medium bg-red-700 text-white hover:bg-red-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed min-h-11"
+            >
+              {busyId === deleteTarget?.id ? 'Wird gelöscht…' : 'Löschen'}
+            </button>
+          </div>
+        </Modal>
       </div>
     </DashboardLayout>
   );

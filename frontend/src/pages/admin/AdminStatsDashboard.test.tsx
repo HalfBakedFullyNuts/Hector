@@ -1,5 +1,5 @@
 /**
- * AdminStatsDashboard tests: KPI rendering + date-range presets (T-703/T-910)
+ * AdminStatsDashboard-Tests: KPI-Darstellung + Datumsbereichs-Presets (T-703/T-910)
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -59,25 +59,25 @@ beforeEach(() => {
 });
 
 describe('AdminStatsDashboard', () => {
-  it('renders KPI cards and breakdowns from getStats', async () => {
+  it('rendert KPI-Karten und Aufschlüsselungen aus getStats', async () => {
     renderPage();
 
-    expect(await screen.findByLabelText('Total Users: 42')).toBeInTheDocument();
-    expect(screen.getByLabelText('Donor Dogs: 25')).toBeInTheDocument();
-    expect(screen.getByLabelText('Clinics: 12')).toBeInTheDocument();
-    expect(screen.getByLabelText('Successful Donations: 6')).toBeInTheDocument();
-    expect(screen.getByText('9 approved · 3 pending')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'dog owner: 30' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Benutzer gesamt: 42')).toBeInTheDocument();
+    expect(screen.getByLabelText('Spenderhunde: 25')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tierkliniken: 12')).toBeInTheDocument();
+    expect(screen.getByLabelText('Erfolgreiche Spenden: 6')).toBeInTheDocument();
+    expect(screen.getByText('9 freigegeben · 3 ausstehend')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Hundehalter:in: 30' })).toBeInTheDocument();
     expect(mocks.getStats).toHaveBeenCalledWith({});
   });
 
-  it('applies the "Last 7 days" preset with clean ISO range params', async () => {
+  it('wendet das Preset "Letzte 7 Tage" mit sauberen ISO-Parametern an', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByLabelText('Total Users: 42');
+    await screen.findByLabelText('Benutzer gesamt: 42');
     mocks.getStats.mockClear();
 
-    await user.click(screen.getByRole('button', { name: 'Last 7 days' }));
+    await user.click(screen.getByRole('button', { name: 'Letzte 7 Tage' }));
 
     expect(mocks.getStats).toHaveBeenCalledTimes(1);
     const arg = mocks.getStats.mock.calls[0][0] as { start_date?: string; end_date?: string };
@@ -89,19 +89,19 @@ describe('AdminStatsDashboard', () => {
     const span = end.getTime() - start.getTime();
     expect(span).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000);
     expect(span).toBeGreaterThan(7 * 24 * 60 * 60 * 1000 - 60_000);
-    expect(screen.getByRole('button', { name: 'Last 7 days' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Letzte 7 Tage' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
   });
 
-  it('"This month" starts at the first day of the current month', async () => {
+  it('"Dieser Monat" beginnt am ersten Tag des aktuellen Monats', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByLabelText('Total Users: 42');
+    await screen.findByLabelText('Benutzer gesamt: 42');
     mocks.getStats.mockClear();
 
-    await user.click(screen.getByRole('button', { name: 'This month' }));
+    await user.click(screen.getByRole('button', { name: 'Dieser Monat' }));
 
     const arg = mocks.getStats.mock.calls[0][0] as { start_date?: string };
     const start = new Date(arg.start_date ?? '');
@@ -111,15 +111,15 @@ describe('AdminStatsDashboard', () => {
     expect(start.getDate()).toBe(1);
   });
 
-  it('applies a custom date range as clean ISO timestamps', async () => {
+  it('wendet einen individuellen Datumsbereich als saubere ISO-Zeitstempel an', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByLabelText('Total Users: 42');
+    await screen.findByLabelText('Benutzer gesamt: 42');
     mocks.getStats.mockClear();
 
-    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-11-01' } });
-    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-30' } });
-    await user.click(screen.getByRole('button', { name: 'Apply range' }));
+    fireEvent.change(screen.getByLabelText('Von'), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '2026-11-30' } });
+    await user.click(screen.getByRole('button', { name: 'Zeitraum anwenden' }));
 
     expect(mocks.getStats).toHaveBeenCalledWith({
       start_date: new Date('2026-11-01T00:00:00').toISOString(),
@@ -127,40 +127,44 @@ describe('AdminStatsDashboard', () => {
     });
   });
 
-  it('rejects an inverted custom range without calling getStats', async () => {
+  it('lehnt einen invertierten individuellen Bereich ab, ohne getStats aufzurufen', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByLabelText('Total Users: 42');
+    await screen.findByLabelText('Benutzer gesamt: 42');
     mocks.getStats.mockClear();
 
-    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-31' } });
-    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-01-01' } });
-    await user.click(screen.getByRole('button', { name: 'Apply range' }));
+    fireEvent.change(screen.getByLabelText('Von'), { target: { value: '2026-12-31' } });
+    fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '2026-01-01' } });
+    await user.click(screen.getByRole('button', { name: 'Zeitraum anwenden' }));
 
-    expect(await screen.findByText('Start date must be before the end date.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Das Startdatum muss vor dem Enddatum liegen.')
+    ).toBeInTheDocument();
     expect(mocks.getStats).not.toHaveBeenCalled();
   });
 
-  it('"All time" clears the range params', async () => {
+  it('"Gesamter Zeitraum" löscht die Bereichsparameter', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByLabelText('Total Users: 42');
+    await screen.findByLabelText('Benutzer gesamt: 42');
 
-    await user.click(screen.getByRole('button', { name: 'Last 30 days' }));
+    await user.click(screen.getByRole('button', { name: 'Letzte 30 Tage' }));
     mocks.getStats.mockClear();
-    await user.click(screen.getByRole('button', { name: 'All time' }));
+    await user.click(screen.getByRole('button', { name: 'Gesamter Zeitraum' }));
 
     expect(mocks.getStats).toHaveBeenCalledWith({
       start_date: undefined,
       end_date: undefined,
     });
-    expect(screen.getByText('Showing all time')).toBeInTheDocument();
+    expect(screen.getByText('Gesamter Zeitraum wird angezeigt')).toBeInTheDocument();
   });
 
-  it('shows an error state when stats fail to load', async () => {
+  it('zeigt einen Fehlerzustand, wenn die Statistiken nicht geladen werden können', async () => {
     mocks.getStats.mockRejectedValue(new Error('down'));
     renderPage();
 
-    expect(await screen.findByText('Failed to load platform statistics.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Die Plattform-Statistiken konnten nicht geladen werden.')
+    ).toBeInTheDocument();
   });
 });

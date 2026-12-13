@@ -1,11 +1,13 @@
 /**
- * Owner Profile Page
- * Dog owners set their city (used for local match emails) and optional coordinates.
+ * Standort & Profil (Hundehalter:in)
+ * Hundehalter:innen hinterlegen ihre Stadt (für lokale Benachrichtigungs-E-Mails)
+ * und optional Koordinaten.
  */
 
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
+import { AlertBanner } from '../../components/common/AlertBanner';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
@@ -31,7 +33,7 @@ export const OwnerProfilePage: React.FC = () => {
     setGeoMessage(null);
     setSaved(false);
     if (!navigator.geolocation) {
-      setGeoMessage('Your browser cannot share its location. You can still save just your city.');
+      setGeoMessage('Ihr Browser kann den Standort nicht teilen. Sie können auch nur Ihre Stadt speichern.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -40,16 +42,16 @@ export const OwnerProfilePage: React.FC = () => {
           latitude: Number(pos.coords.latitude.toFixed(6)),
           longitude: Number(pos.coords.longitude.toFixed(6)),
         });
-        setGeoMessage('Location found. Select "Save profile" to keep it.');
+        setGeoMessage('Standort gefunden. Wählen Sie „Profil speichern“, um ihn zu übernehmen.');
       },
-      () => setGeoMessage('We could not read your location. Please allow access and try again.')
+      () => setGeoMessage('Wir konnten Ihren Standort nicht ermitteln. Bitte erlauben Sie den Zugriff und versuchen Sie es erneut.')
     );
   };
 
   const handleClearCoords = () => {
     setCoords(null);
     setSaved(false);
-    setGeoMessage('Coordinates removed. Select "Save profile" to keep this change.');
+    setGeoMessage('Koordinaten entfernt. Wählen Sie „Profil speichern“, um die Änderung zu übernehmen.');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -66,8 +68,8 @@ export const OwnerProfilePage: React.FC = () => {
       await refreshUser?.();
       setSaved(true);
     } catch (err) {
-      console.error('Error saving profile:', err);
-      setError(apiErrorMessage(err, 'We could not save your profile. Please try again.'));
+      console.error('Fehler beim Speichern des Profils:', err);
+      setError(apiErrorMessage(err, 'Ihr Profil konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.'));
     } finally {
       setSaving(false);
     }
@@ -77,32 +79,26 @@ export const OwnerProfilePage: React.FC = () => {
     <DashboardLayout>
       <div className="p-4 md:p-8 max-w-2xl mx-auto">
         <div className="mb-6">
-          <h1 className="text-3xl font-bold text-text-dark mb-2">My Profile</h1>
+          <h1 className="text-3xl font-bold text-text-dark mb-2">Standort &amp; Profil</h1>
           <p className="text-text-light">
-            Tell us where you live. We use your city to email you about blood requests near you.
+            Hinterlegen Sie Ihre Stadt. Wir informieren Sie per E-Mail über Blutspendeanfragen in Ihrer Nähe.
           </p>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="card space-y-5" noValidate>
           {error && (
-            <div role="alert" className="p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
-              <span aria-hidden="true">⚠️ </span>
-              {error}
-            </div>
+            <AlertBanner variant="error">{error}</AlertBanner>
           )}
           {saved && (
-            <div role="status" className="p-4 bg-green-50 border border-green-200 rounded-input text-green-800">
-              <span aria-hidden="true">✅ </span>
-              Profile saved.
-            </div>
+            <AlertBanner variant="success">Profil gespeichert.</AlertBanner>
           )}
 
           <Input
             id="owner-city"
-            label="City"
+            label="Stadt"
             autoComplete="address-level2"
             maxLength={100}
-            placeholder="e.g., Berlin"
+            placeholder="z. B. Berlin"
             value={city}
             onChange={(e) => {
               setCity(e.target.value);
@@ -111,18 +107,18 @@ export const OwnerProfilePage: React.FC = () => {
           />
 
           <fieldset className="space-y-3">
-            <legend className="text-sm font-medium text-text-dark">Exact location (optional)</legend>
+            <legend className="text-sm font-medium text-text-dark">Genauer Standort (optional)</legend>
             <p className="text-sm text-text-light">
-              Saving your location lets Browse Requests sort by distance.
+              Mit Ihrem Standort kann die Anfragen-Suche nach Entfernung sortieren.
             </p>
             <p className="text-sm text-text-dark" aria-live="polite">
               {coords
-                ? `📍 Saved location: ${coords.latitude}, ${coords.longitude}`
-                : 'No location saved.'}
+                ? `📍 Gespeicherter Standort: ${coords.latitude}, ${coords.longitude}`
+                : 'Kein Standort gespeichert.'}
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <Button type="button" variant="secondary" className="min-h-[44px]" onClick={handleUseLocation}>
-                📍 Use my current location
+                📍 Aktuellen Standort verwenden
               </Button>
               <Button
                 type="button"
@@ -131,7 +127,7 @@ export const OwnerProfilePage: React.FC = () => {
                 onClick={handleClearCoords}
                 disabled={!coords}
               >
-                Clear coordinates
+                Koordinaten löschen
               </Button>
             </div>
             {geoMessage && (
@@ -144,10 +140,10 @@ export const OwnerProfilePage: React.FC = () => {
               to="/owner"
               className="btn-secondary min-h-[44px] inline-flex items-center justify-center text-center"
             >
-              Back to dashboard
+              Zurück zur Übersicht
             </Link>
             <Button type="submit" className="min-h-[44px]" disabled={saving} fullWidth>
-              {saving ? 'Saving…' : 'Save profile'}
+              {saving ? 'Speichern…' : 'Profil speichern'}
             </Button>
           </div>
         </form>

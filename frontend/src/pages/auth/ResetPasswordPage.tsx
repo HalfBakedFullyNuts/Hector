@@ -6,7 +6,9 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
+import { AlertBanner } from '../../components/common/AlertBanner';
 import { authService } from '../../services/authService';
+import { apiErrorMessage } from '../../utils/apiError';
 
 export const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -36,8 +38,10 @@ export const ResetPasswordPage: React.FC = () => {
     } catch (err: unknown) {
       console.error(err);
       setError(
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'Could not reset your password. The link may have expired.'
+        apiErrorMessage(
+          err,
+          'Das Passwort konnte nicht zurückgesetzt werden. Der Link ist möglicherweise abgelaufen.'
+        )
       );
     } finally {
       setSubmitting(false);
@@ -47,43 +51,45 @@ export const ResetPasswordPage: React.FC = () => {
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-base-off-white">
       <div className="card w-full max-w-md p-8">
-        <h1 className="text-2xl font-bold text-text-dark mb-2">Set a new password</h1>
-        <p className="text-text-light mb-6">Paste your reset token and choose a new password.</p>
+        <h1 className="text-2xl font-bold text-text-dark mb-2">Neues Passwort festlegen</h1>
+        <p className="text-text-light mb-6">
+          Fügen Sie Ihr Zurücksetz-Token ein und wählen Sie ein neues Passwort.
+        </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Reset token"
-            placeholder="From your email"
+            label="Zurücksetz-Token"
+            placeholder="Aus Ihrer E-Mail"
             value={token}
             onChange={(e) => setToken(e.target.value)}
             required
           />
           <Input
-            label="New password"
+            label="Neues Passwort"
             type="password"
-            placeholder="8+ chars, upper & lowercase, digit"
+            placeholder="Mind. 8 Zeichen, Groß- und Kleinbuchstaben, Ziffer"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             error={
               password.length > 0 && !passwordValid
-                ? '8+ characters with uppercase, lowercase and a digit'
+                ? 'Mindestens 8 Zeichen mit Groß- und Kleinbuchstaben sowie einer Ziffer'
                 : undefined
             }
             required
           />
           <Input
-            label="Confirm new password"
+            label="Neues Passwort bestätigen"
             type="password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            error={mismatch ? 'Passwords do not match' : undefined}
+            error={mismatch ? 'Die Passwörter stimmen nicht überein' : undefined}
             required
           />
 
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-input text-red-700 text-sm">
+            <AlertBanner variant="error">
               {error}
-            </div>
+            </AlertBanner>
           )}
 
           <Button
@@ -91,14 +97,14 @@ export const ResetPasswordPage: React.FC = () => {
             disabled={submitting || !token || !passwordValid || Boolean(mismatch)}
             fullWidth
           >
-            {submitting ? 'Updating…' : 'Update Password'}
+            {submitting ? 'Wird aktualisiert …' : 'Passwort aktualisieren'}
           </Button>
 
           <Link
             to="/login"
             className="block text-center text-primary-blue-text text-sm font-medium hover:underline"
           >
-            ← Back to login
+            ← Zurück zur Anmeldung
           </Link>
         </form>
       </div>

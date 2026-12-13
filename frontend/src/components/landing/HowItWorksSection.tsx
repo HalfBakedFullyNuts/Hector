@@ -6,21 +6,21 @@
 const steps = [
   {
     number: '1',
-    title: 'Register Your Dog',
+    title: 'Registrieren & Profil anlegen',
     description:
-      'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Create a profile for your furry friend with health information and blood type.',
+      'Erstellen Sie ein Konto als Hundehalter:in oder Tierklinik und legen Sie das Profil Ihres Hundes mit Blutgruppe und Gesundheitsdaten an.',
   },
   {
     number: '2',
-    title: 'Get Matched',
+    title: 'Passende Anfragen erhalten',
     description:
-      'Ut enim ad minim veniam, quis nostrud exercitation. Our system matches your dog with recipients who need compatible blood donations.',
+      'Wir zeigen Ihnen passende Spendeanfragen von Tierkliniken in Ihrer Nähe – abgestimmt auf die Blutgruppe Ihres Hundes.',
   },
   {
     number: '3',
-    title: 'Visit a Clinic',
+    title: 'Termin mit der Tierklinik vereinbaren',
     description:
-      'Duis aute irure dolor in reprehenderit in voluptate. Schedule an appointment at a partner veterinary clinic to complete the donation.',
+      'Stimmen Sie sich direkt mit der Tierklinik ab und vereinbaren Sie einen Termin, an dem Ihr Hund Blut spendet.',
   },
 ];
 
@@ -30,11 +30,10 @@ export const HowItWorksSection: React.FC = () => {
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-16">
           <h2 className="text-3xl md:text-4xl font-bold text-text-dark mb-4">
-            How It Works
+            So funktioniert es
           </h2>
           <p className="text-lg text-text-light max-w-2xl mx-auto">
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Getting started
-            is simple and only takes a few minutes.
+            Der Einstieg ist einfach und dauert nur wenige Minuten.
           </p>
         </div>
 

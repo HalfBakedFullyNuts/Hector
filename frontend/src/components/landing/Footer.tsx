@@ -14,18 +14,19 @@ export const Footer: React.FC = () => {
           <div className="md:col-span-2">
             <h3 className="text-2xl font-bold mb-4">Hector</h3>
             <p className="text-gray-400 max-w-md">
-              Connecting dog blood donors with recipients in need. Find a donation match near
-              you in minutes.
+              Hector verbindet Spenderhunde mit Tierkliniken, die dringend Blut
+              benötigen. Finden Sie in wenigen Minuten einen passenden Spender in
+              Ihrer Nähe.
             </p>
           </div>
 
           {/* Dog Owners */}
-          <nav aria-label="Dog owners">
-            <h4 className="font-semibold mb-4">Dog Owners</h4>
+          <nav aria-label="Für Hundehalter:innen">
+            <h4 className="font-semibold mb-4">Für Hundehalter:innen</h4>
             <ul className="space-y-2">
               <li>
                 <Link to="/register" className="text-gray-400 hover:text-white transition-colors">
-                  Register your dog
+                  Hund registrieren
                 </Link>
               </li>
               <li>
@@ -33,7 +34,7 @@ export const Footer: React.FC = () => {
                   to="/owner/requests"
                   className="text-gray-400 hover:text-white transition-colors"
                 >
-                  Browse requests
+                  Anfragen durchsuchen
                 </Link>
               </li>
               <li>
@@ -41,24 +42,24 @@ export const Footer: React.FC = () => {
                   to="/owner/responses"
                   className="text-gray-400 hover:text-white transition-colors"
                 >
-                  My responses
+                  Meine Antworten
                 </Link>
               </li>
             </ul>
           </nav>
 
           {/* Veterinary Clinics */}
-          <nav aria-label="Veterinary clinics">
-            <h4 className="font-semibold mb-4">Veterinary Clinics</h4>
+          <nav aria-label="Für Tierkliniken">
+            <h4 className="font-semibold mb-4">Für Tierkliniken</h4>
             <ul className="space-y-2">
               <li>
                 <Link to="/register" className="text-gray-400 hover:text-white transition-colors">
-                  Register your clinic
+                  Tierklinik registrieren
                 </Link>
               </li>
               <li>
                 <Link to="/clinic" className="text-gray-400 hover:text-white transition-colors">
-                  Clinic dashboard
+                  Klinik-Übersicht
                 </Link>
               </li>
               <li>
@@ -66,7 +67,7 @@ export const Footer: React.FC = () => {
                   to="/clinic/requests/new"
                   className="text-gray-400 hover:text-white transition-colors"
                 >
-                  Post a request
+                  Anfrage stellen
                 </Link>
               </li>
             </ul>
@@ -76,11 +77,12 @@ export const Footer: React.FC = () => {
         {/* Bottom bar */}
         <div className="border-t border-gray-700 pt-8 text-center text-gray-400">
           <p className="max-w-3xl mx-auto text-sm mb-4">
-            Hector connects dog owners and veterinary clinics to coordinate blood donations.
-            All medical screening and transfusions are performed solely by licensed
-            veterinarians.
+            Hector vermittelt Kontakte zwischen Hundehalter:innen und Tierkliniken zur
+            Koordination von Blutspenden. Sämtliche medizinischen Voruntersuchungen
+            und Transfusionen erfolgen ausschließlich durch approbierte
+            Tierärzt:innen.
           </p>
-          <p>&copy; {new Date().getFullYear()} Hector. All rights reserved.</p>
+          <p>&copy; 2026 Hector – Hundeblutspende-Plattform</p>
         </div>
       </div>
     </footer>

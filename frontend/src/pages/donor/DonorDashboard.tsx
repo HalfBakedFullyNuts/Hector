@@ -1,6 +1,6 @@
 /**
- * Dog Owner Dashboard
- * Main dashboard for dog owners to manage dogs and view donation requests
+ * Hundehalter:innen-Dashboard
+ * Übersicht für Hundehalter:innen: Hunde verwalten und Blutspendeanfragen sehen
  */
 
 import React, { useState, useEffect } from 'react';
@@ -8,10 +8,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { DogProfileCard } from '../../components/common/DogProfileCard';
 import { DonationRequestCard } from '../../components/common/DonationRequestCard';
+import { AlertBanner } from '../../components/common/AlertBanner';
+import { LoadingState } from '../../components/common/LoadingState';
 import { Button } from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { dogService } from '../../services/dogService';
 import { donationRequestService } from '../../services/donationRequestService';
+import { apiErrorMessage } from '../../utils/apiError';
+import { formatDateDe, getResponseStatusMeta } from '../../utils/formatters';
 import type { DogProfile } from '../../types/dog';
 import { type BloodDonationRequest, type DonationResponse, RequestStatus } from '../../types/donationRequest';
 
@@ -29,7 +33,7 @@ export const DonorDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Load data on mount
+  // Daten beim Laden der Seite abrufen
   useEffect(() => {
     loadDashboardData();
   }, []);
@@ -39,7 +43,7 @@ export const DonorDashboard: React.FC = () => {
       setLoading(true);
       setError(null);
 
-      // Load all data in parallel
+      // Alle Daten parallel laden
       const [dogsData, requestsData, responsesData] = await Promise.all([
         dogService.getMyDogs(),
         donationRequestService.getRequests({ status: 'OPEN' as RequestStatus }),
@@ -47,11 +51,11 @@ export const DonorDashboard: React.FC = () => {
       ]);
 
       setDogs(dogsData);
-      setRequests(requestsData.slice(0, 6)); // Show only first 6
-      setResponses(responsesData.slice(0, 5)); // Show only first 5
+      setRequests(requestsData.slice(0, 6)); // Nur die ersten 6 anzeigen
+      setResponses(responsesData.slice(0, 5)); // Nur die ersten 5 anzeigen
     } catch (err) {
-      console.error('Error loading dashboard data:', err);
-      setError('Failed to load dashboard data. Please try again.');
+      console.error('Fehler beim Laden der Übersichtsdaten:', err);
+      setError(apiErrorMessage(err, 'Die Übersicht konnte nicht geladen werden. Bitte versuchen Sie es erneut.'));
     } finally {
       setLoading(false);
     }
@@ -60,99 +64,92 @@ export const DonorDashboard: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="p-4 md:p-8">
-        {/* Header */}
+        {/* Kopfzeile */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-dark mb-2">
-            Welcome back!
+            Willkommen zurück!
           </h1>
           <p className="text-text-light">
-            Here's a summary of your donor activity and current requests.
+            Hier sehen Sie eine Zusammenfassung Ihrer Spendeaktivität und aktueller Anfragen.
           </p>
         </div>
 
-        {/* City hint: needed for local match emails */}
+        {/* Stadt-Hinweis: wird für lokale Benachrichtigungs-E-Mails benötigt */}
         {user && !user.city && !cityBannerDismissed && (
-          <div
-            role="region"
-            aria-label="Set your city"
-            className="mb-6 flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-input border border-blue-200 bg-blue-50 text-blue-900"
-          >
-            <span aria-hidden="true" className="text-xl">📍</span>
-            <p className="flex-1 text-sm">
-              Add your city so we can email you about blood requests near you.{' '}
-              <Link to="/owner/profile" className="font-semibold underline">
-                Set your city
-              </Link>
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                localStorage.setItem(CITY_BANNER_DISMISSED_KEY, '1');
-                setCityBannerDismissed(true);
-              }}
-              className="min-h-[44px] min-w-[44px] px-3 rounded-button text-sm font-medium hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700"
-            >
-              Dismiss
-            </button>
-          </div>
+          <section role="region" aria-label="Stadt festlegen" className="mb-6">
+            <AlertBanner variant="info">
+              <p>
+                Hinterlegen Sie Ihre Stadt, damit wir Ihnen per E-Mail über Blutspendeanfragen in
+                Ihrer Nähe schreiben können.{' '}
+                <Link to="/owner/profile" className="font-semibold underline">
+                  Stadt festlegen
+                </Link>
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.setItem(CITY_BANNER_DISMISSED_KEY, '1');
+                  setCityBannerDismissed(true);
+                }}
+                className="mt-2 min-h-[44px] px-3 rounded-button text-sm font-medium underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              >
+                Ausblenden
+              </button>
+            </AlertBanner>
+          </section>
         )}
 
-        {/* Error Message */}
+        {/* Fehlermeldung */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+          <AlertBanner variant="error" className="mb-6">
             {error}
-          </div>
+          </AlertBanner>
         )}
 
-        {/* Loading State */}
+        {/* Ladezustand */}
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="text-center">
-              <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent"></div>
-              <p className="mt-4 text-text-light">Loading dashboard...</p>
-            </div>
-          </div>
+          <LoadingState label="Übersicht wird geladen…" />
         ) : (
           <>
-            {/* Summary Stats */}
+            {/* Kennzahlen */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
               <div className="card">
                 <h3 className="text-sm font-medium text-text-light mb-2">
-                  My Dogs
+                  Meine Hunde
                 </h3>
                 <p className="text-3xl font-bold text-text-dark">{dogs.length}</p>
                 <p className="text-xs text-text-light mt-1">
-                  {dogs.filter((d) => d.is_active && d.is_available_for_donation).length} available
+                  {dogs.filter((d) => d.is_active && d.is_available_for_donation).length} verfügbar
                 </p>
               </div>
 
               <div className="card">
                 <h3 className="text-sm font-medium text-text-light mb-2">
-                  Active Requests
+                  Aktive Anfragen
                 </h3>
                 <p className="text-3xl font-bold text-text-dark">
                   {requests.length}
                 </p>
-                <p className="text-xs text-text-light mt-1">In your area</p>
+                <p className="text-xs text-text-light mt-1">In Ihrer Nähe</p>
               </div>
 
               <div className="card">
                 <h3 className="text-sm font-medium text-text-light mb-2">
-                  My Responses
+                  Meine Antworten
                 </h3>
                 <p className="text-3xl font-bold text-text-dark">
                   {responses.length}
                 </p>
-                <p className="text-xs text-text-light mt-1">Total submitted</p>
+                <p className="text-xs text-text-light mt-1">Bisher eingereicht</p>
               </div>
             </div>
 
-            {/* My Dogs Section */}
+            {/* Meine Hunde */}
             <section className="mb-8">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="section-title">My Dogs</h2>
+                <h2 className="section-title">Meine Hunde</h2>
                 <Button onClick={() => navigate('/owner/dogs/new')}>
-                  + Add New Dog
+                  + Neuen Hund hinzufügen
                 </Button>
               </div>
 
@@ -160,13 +157,13 @@ export const DonorDashboard: React.FC = () => {
                 <div className="card text-center py-12">
                   <span className="text-6xl mb-4 block">🐕</span>
                   <h3 className="text-xl font-semibold text-text-dark mb-2">
-                    No dogs yet
+                    Noch keine Hunde
                   </h3>
                   <p className="text-text-light mb-4">
-                    Add your first dog profile to get started with donations
+                    Legen Sie das erste Hundeprofil an, um mit Blutspenden zu beginnen
                   </p>
                   <Button onClick={() => navigate('/owner/dogs/new')}>
-                    Add Your First Dog
+                    Ersten Hund anlegen
                   </Button>
                 </div>
               ) : (
@@ -182,15 +179,15 @@ export const DonorDashboard: React.FC = () => {
               )}
             </section>
 
-            {/* Active Blood Requests Section */}
+            {/* Aktive Blutspendeanfragen */}
             <section className="mb-8">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="section-title">Active Blood Requests</h2>
+                <h2 className="section-title">Aktive Anfragen</h2>
                 <Button
                   variant="secondary"
                   onClick={() => navigate('/owner/requests')}
                 >
-                  Browse All
+                  Alle durchsuchen
                 </Button>
               </div>
 
@@ -198,10 +195,10 @@ export const DonorDashboard: React.FC = () => {
                 <div className="card text-center py-12">
                   <span className="text-6xl mb-4 block">🩸</span>
                   <h3 className="text-xl font-semibold text-text-dark mb-2">
-                    No active requests
+                    Keine aktiven Anfragen
                   </h3>
                   <p className="text-text-light">
-                    Check back later for new donation opportunities
+                    Schauen Sie später wieder vorbei – neue Spendenmöglichkeiten folgen
                   </p>
                 </div>
               ) : (
@@ -219,48 +216,53 @@ export const DonorDashboard: React.FC = () => {
               )}
             </section>
 
-            {/* Recent Responses Section */}
+            {/* Meine Antworten */}
             {responses.length > 0 && (
               <section>
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="section-title">Recent Responses</h2>
+                  <h2 className="section-title">Meine Antworten</h2>
                   <Button
                     variant="secondary"
                     onClick={() => navigate('/owner/responses')}
                   >
-                    View All
+                    Alle anzeigen
                   </Button>
                 </div>
 
                 <div className="card">
                   <div className="divide-y divide-gray-200">
-                    {responses.map((response) => (
-                      <div key={response.id} className="py-4 first:pt-0 last:pb-0">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <h4 className="font-medium text-text-dark mb-1">
-                              {(response.dog?.name as string) || 'Dog'}
-                            </h4>
-                            <p className="text-sm text-text-light">
-                              Response status:{' '}
-                              <span className="font-medium capitalize">
-                                {response.status.toLowerCase()}
-                              </span>
-                            </p>
-                            <p className="text-xs text-text-light mt-1">
-                              {new Date(response.created_at).toLocaleDateString()}
-                            </p>
+                    {responses.map((response) => {
+                      const status = getResponseStatusMeta(response.status);
+                      return (
+                        <div key={response.id} className="py-4 first:pt-0 last:pb-0">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <h4 className="font-medium text-text-dark mb-1">
+                                {(response.dog?.name as string) || 'Hund'}
+                              </h4>
+                              <p className="text-sm text-text-light">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${status.className}`}
+                                >
+                                  <span aria-hidden="true">{status.icon}</span>
+                                  {status.label}
+                                </span>
+                              </p>
+                              <p className="text-xs text-text-light mt-1">
+                                {formatDateDe(response.created_at)}
+                              </p>
+                            </div>
+                            <Button
+                              variant="secondary"
+                              className="min-h-[44px]"
+                              onClick={() => navigate('/owner/responses')}
+                            >
+                              Ansehen
+                            </Button>
                           </div>
-                          <Button
-                            variant="secondary"
-                            className="min-h-[44px]"
-                            onClick={() => navigate('/owner/responses')}
-                          >
-                            View
-                          </Button>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </section>

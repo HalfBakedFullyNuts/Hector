@@ -1,27 +1,22 @@
 /**
- * My Responses (T-602)
- * Lists all of the owner's responses with request and clinic context
+ * Meine Antworten (T-602)
+ * Listet alle Antworten des Hundehalters mit Anfrage- und Klinikkontext auf
  */
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
+import { AlertBanner } from '../../components/common/AlertBanner';
+import { LoadingState } from '../../components/common/LoadingState';
 import {
   donationRequestService,
 } from '../../services/donationRequestService';
+import {
+  formatBloodType,
+  formatDateTimeDe,
+  getResponseStatusMeta,
+} from '../../utils/formatters';
 import type { DonationResponse } from '../../types/donationRequest';
-import { ResponseStatus } from '../../types/donationRequest';
-
-function statusBadge(status: ResponseStatus): string {
-  switch (status) {
-    case ResponseStatus.ACCEPTED:
-      return 'bg-green-100 text-green-800 border border-green-200';
-    case ResponseStatus.DECLINED:
-      return 'bg-gray-200 text-gray-600 border border-gray-300';
-    default:
-      return 'bg-indigo-100 text-indigo-800 border border-indigo-200';
-  }
-}
 
 export const MyResponsesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -33,7 +28,7 @@ export const MyResponsesPage: React.FC = () => {
     donationRequestService
       .getMyResponses()
       .then(setResponses)
-      .catch(() => setError('Failed to load your responses.'))
+      .catch(() => setError('Ihre Antworten konnten nicht geladen werden. Bitte versuchen Sie es erneut.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -41,33 +36,30 @@ export const MyResponsesPage: React.FC = () => {
     <DashboardLayout>
       <div className="p-4 md:p-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-text-dark mb-2">My Responses</h1>
-          <p className="text-text-light">Your donation history across all requests.</p>
+          <h1 className="text-3xl font-bold text-text-dark mb-2">Meine Antworten</h1>
+          <p className="text-text-light">Ihre Spendenhistorie zu allen Anfragen.</p>
         </div>
 
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+          <AlertBanner variant="error" className="mb-6">
             {error}
-          </div>
+          </AlertBanner>
         )}
 
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent"></div>
-            <p className="ml-4 text-text-light">Loading...</p>
-          </div>
+          <LoadingState label="Antworten werden geladen…" />
         ) : responses.length === 0 ? (
           <div className="card text-center py-12">
             <span className="text-6xl mb-4 block">📋</span>
-            <h3 className="text-xl font-semibold text-text-dark mb-2">No responses yet</h3>
+            <h3 className="text-xl font-semibold text-text-dark mb-2">Noch keine Antworten</h3>
             <p className="text-text-light mb-4">
-              Browse open requests to make your first offer.
+              Stöbern Sie in offenen Anfragen, um Ihre erste Zusage zu geben.
             </p>
             <button
               onClick={() => navigate('/owner/requests')}
               className="text-primary-blue-text font-medium hover:underline"
             >
-              Browse requests →
+              Anfragen durchsuchen →
             </button>
           </div>
         ) : (
@@ -75,7 +67,8 @@ export const MyResponsesPage: React.FC = () => {
             {responses.map((response) => {
               const clinic =
                 (response.request?.clinic as { name?: string } | null | undefined)?.name ??
-                'Clinic';
+                'Tierklinik';
+              const status = getResponseStatusMeta(response.status);
               return (
                 <div
                   key={response.id}
@@ -83,21 +76,19 @@ export const MyResponsesPage: React.FC = () => {
                 >
                   <div className="min-w-0">
                     <h4 className="font-medium text-text-dark">
-                      {(response.dog?.name as string) ?? 'Dog'} →{' '}
-                      {(response.request?.blood_type_needed as string | null)
-                        ?.replace(/_/g, ' ') ?? 'Any type'}{' '}
+                      {(response.dog?.name as string) ?? 'Hund'} →{' '}
+                      {formatBloodType(response.request?.blood_type_needed as string | null)}{' '}
                       @ {clinic}
                     </h4>
                     <p className="text-xs text-text-light mt-1">
-                      {new Date(response.created_at).toLocaleString()}
+                      {formatDateTimeDe(response.created_at)}
                     </p>
                   </div>
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium w-fit ${statusBadge(
-                      response.status
-                    )}`}
+                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium w-fit ${status.className}`}
                   >
-                    {response.status}
+                    <span aria-hidden="true">{status.icon}</span>
+                    {status.label}
                   </span>
                 </div>
               );

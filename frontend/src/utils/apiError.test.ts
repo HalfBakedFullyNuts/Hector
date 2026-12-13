@@ -1,26 +1,41 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { apiErrorMessage } from './apiError';
 
-const errWith = (detail: unknown) => ({ response: { data: { detail } } });
-
 describe('apiErrorMessage', () => {
-  it('returns string detail as-is', () => {
-    expect(apiErrorMessage(errWith('Clinic not approved'), 'fallback')).toBe('Clinic not approved');
-  });
-
-  it('formats FastAPI 422 array detail with readable field names', () => {
-    const detail = [
-      { loc: ['body', 'postal_code'], msg: 'String should have at least 4 characters', type: 'x' },
-      { loc: ['body', 'email'], msg: 'value is not a valid email address', type: 'y' },
-    ];
-    expect(apiErrorMessage(errWith(detail), 'fallback')).toBe(
-      'postal code: String should have at least 4 characters; email: value is not a valid email address'
+  it('translates known string detail into German', () => {
+    const err = { response: { data: { detail: 'Invalid email or password' } } };
+    expect(apiErrorMessage(err, 'Fallback')).toBe(
+      'E-Mail-Adresse oder Passwort ist ungültig.'
     );
   });
 
-  it('falls back when there is no usable detail', () => {
-    expect(apiErrorMessage(errWith([]), 'fallback')).toBe('fallback');
-    expect(apiErrorMessage(new Error('boom'), 'fallback')).toBe('fallback');
-    expect(apiErrorMessage(undefined, 'fallback')).toBe('fallback');
+  it('passes through unknown string detail cleanly', () => {
+    const err = { response: { data: { detail: 'Benutzerdefinierter Hinweis' } } };
+    expect(apiErrorMessage(err, 'Fallback')).toBe('Benutzerdefinierter Hinweis');
+  });
+
+  it('formats FastAPI 422 array details with German field labels', () => {
+    const err = {
+      response: {
+        data: {
+          detail: [
+            { loc: ['body', 'postal_code'], msg: 'Field required' },
+            { loc: ['body', 'email'], msg: 'value is not a valid email address' },
+          ],
+        },
+      },
+    };
+    expect(apiErrorMessage(err, 'Fallback')).toBe(
+      'Postleitzahl: Dieses Feld ist erforderlich.; E-Mail-Adresse: Bitte geben Sie eine gültige E-Mail-Adresse ein.'
+    );
+  });
+
+  it('returns the fallback when detail is missing or empty', () => {
+    expect(apiErrorMessage(new Error('network'), 'Fehler beim Laden.')).toBe(
+      'Fehler beim Laden.'
+    );
+    expect(apiErrorMessage({ response: { data: { detail: [] } } }, 'Fehler beim Laden.')).toBe(
+      'Fehler beim Laden.'
+    );
   });
 });

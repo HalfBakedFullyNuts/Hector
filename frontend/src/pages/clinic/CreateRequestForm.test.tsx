@@ -1,5 +1,5 @@
 /**
- * CreateRequestForm guard tests: no clinic / pending clinic / approved clinic
+ * CreateRequestForm-Schutztests: keine Klinik / Freigabe ausstehend / freigegebene Klinik
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -58,45 +58,45 @@ beforeEach(() => {
 });
 
 describe('CreateRequestForm clinic guard', () => {
-  it('asks staff without a clinic to register one and hides the form', async () => {
+  it('bittet Mitarbeitende ohne Tierklinik um Registrierung und blendet das Formular aus', async () => {
     mocks.getMyClinic.mockResolvedValue(null);
     renderForm();
 
-    expect(await screen.findByText('Register your clinic first')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Register your clinic' })).toHaveAttribute(
+    expect(await screen.findByText('Registrieren Sie zuerst Ihre Tierklinik')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /tierklinik registrieren/i })).toHaveAttribute(
       'href',
       '/clinic/profile'
     );
-    expect(screen.queryByRole('button', { name: /create request/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /anfrage erstellen/i })).toBeNull();
   });
 
-  it('shows a pending-approval callout instead of the form for unapproved clinics', async () => {
+  it('zeigt für nicht freigegebene Kliniken den Freigabe-Hinweis statt des Formulars', async () => {
     mocks.getMyClinic.mockResolvedValue(makeClinic({ is_approved: false }));
     renderForm();
 
-    expect(await screen.findByText('Pending Approval')).toBeInTheDocument();
-    expect(screen.getByText(/as your clinic is approved/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href', '/clinic');
-    expect(screen.getByRole('link', { name: 'Review clinic details' })).toHaveAttribute(
+    expect(await screen.findByText('Freigabe ausstehend')).toBeInTheDocument();
+    expect(screen.getByText(/sobald ihre tierklinik freigegeben ist/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zurück zur Übersicht' })).toHaveAttribute('href', '/clinic');
+    expect(screen.getByRole('link', { name: 'Klinikangaben prüfen' })).toHaveAttribute(
       'href',
       '/clinic/profile'
     );
-    expect(screen.queryByRole('button', { name: /create request/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /anfrage erstellen/i })).toBeNull();
   });
 
-  it('shows the form for an approved clinic', async () => {
+  it('zeigt das Formular für eine freigegebene Tierklinik', async () => {
     mocks.getMyClinic.mockResolvedValue(makeClinic());
     renderForm();
 
-    expect(await screen.findByRole('button', { name: 'Create Request' })).toBeInTheDocument();
-    expect(screen.queryByText('Pending Approval')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Anfrage erstellen' })).toBeInTheDocument();
+    expect(screen.queryByText('Freigabe ausstehend')).toBeNull();
   });
 
-  it('shows an alert when the clinic status cannot be loaded', async () => {
+  it('zeigt eine Fehlermeldung, wenn der Klinikstatus nicht geladen werden kann', async () => {
     mocks.getMyClinic.mockRejectedValue(new Error('network'));
     renderForm();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/could not check your clinic status/i);
-    expect(screen.queryByRole('button', { name: /create request/i })).toBeNull();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/klinikstatus nicht prüfen/i);
+    expect(screen.queryByRole('button', { name: /anfrage erstellen/i })).toBeNull();
   });
 });

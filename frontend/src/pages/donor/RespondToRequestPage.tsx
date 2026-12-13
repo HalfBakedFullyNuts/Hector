@@ -1,16 +1,20 @@
 /**
- * Respond to Donation Request (T-907)
- * Dog picker with eligibility display, accept/decline, optional message
+ * Auf Anfrage antworten (T-907)
+ * Hundeawahl mit Eignungsanzeige, Zusagen/Ablehnen, optionale Nachricht
  */
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
+import { AlertBanner } from '../../components/common/AlertBanner';
+import { LoadingState } from '../../components/common/LoadingState';
 import { Select } from '../../components/common/Select';
 import { Textarea } from '../../components/common/Textarea';
 import { Button } from '../../components/common/Button';
 import { dogService } from '../../services/dogService';
 import { donationRequestService } from '../../services/donationRequestService';
+import { apiErrorMessage } from '../../utils/apiError';
+import { formatBloodType, formatDateDe, getUrgencyMeta } from '../../utils/formatters';
 import type { BloodDonationRequest } from '../../types/donationRequest';
 import { ResponseStatus } from '../../types/donationRequest';
 import type { DogProfile } from '../../types/dog';
@@ -45,11 +49,11 @@ export const RespondToRequestPage: React.FC = () => {
         setRequest(req);
         const eligibleDogs = myDogs.filter((d) => d.is_active && d.is_available_for_donation);
         setDogs(eligibleDogs);
-        // One eligible dog: select it so the form is ready and Submit is not stuck disabled
+        // Nur ein geeigneter Hund: direkt auswählen, damit das Formular bereit ist
         if (eligibleDogs.length === 1) setSelectedDogId(eligibleDogs[0].id);
       } catch (err) {
-        console.error('Error loading respond page:', err);
-        setApiError('Failed to load this request.');
+        console.error('Fehler beim Laden der Antwortseite:', err);
+        setApiError('Diese Anfrage konnte nicht geladen werden. Bitte versuchen Sie es erneut.');
       } finally {
         setLoading(false);
       }
@@ -78,10 +82,7 @@ export const RespondToRequestPage: React.FC = () => {
       navigate('/owner/responses');
     } catch (err: unknown) {
       console.error(err);
-      setApiError(
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'Could not submit your response.'
-      );
+      setApiError(apiErrorMessage(err, 'Ihre Antwort konnte nicht gesendet werden. Bitte versuchen Sie es erneut.'));
     } finally {
       setSubmitting(false);
     }
@@ -91,7 +92,7 @@ export const RespondToRequestPage: React.FC = () => {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center min-h-screen">
-          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent"></div>
+          <LoadingState label="Anfrage wird geladen…" />
         </div>
       </DashboardLayout>
     );
@@ -104,25 +105,29 @@ export const RespondToRequestPage: React.FC = () => {
           onClick={() => navigate('/owner/requests')}
           className="text-sm text-text-light hover:text-text-dark mb-4"
         >
-          ← Back to requests
+          ← Zurück zu den Anfragen
         </button>
 
         <h1 className="text-3xl font-bold text-text-dark mb-6">
-          Respond to Request
+          Auf Anfrage antworten
         </h1>
+
+        {apiError && (
+          <AlertBanner variant="error" className="mb-6">
+            {apiError}
+          </AlertBanner>
+        )}
 
         {request && (
           <div className="card mb-8">
             <h2 className="text-lg font-semibold text-text-dark mb-2">
-              {request.clinic?.name ?? 'Clinic'} ·{' '}
-              {request.blood_type_needed
-                ? request.blood_type_needed.replace(/_/g, ' ')
-                : 'Any blood type'}
+              {request.clinic?.name ?? 'Tierklinik'} ·{' '}
+              {formatBloodType(request.blood_type_needed, { anyLabel: 'Alle Blutgruppen' })}
             </h2>
             <p className="text-text-light">
-              {request.volume_ml} ml · needed by{' '}
-              {new Date(request.needed_by_date).toLocaleDateString()} · urgency{' '}
-              {request.urgency}
+              {request.volume_ml} ml · benötigt bis{' '}
+              {formatDateDe(request.needed_by_date)} · Dringlichkeit{' '}
+              {getUrgencyMeta(request.urgency).label}
             </p>
             {request.patient_info && (
               <p className="text-sm text-text-dark mt-3">{request.patient_info}</p>
@@ -134,44 +139,36 @@ export const RespondToRequestPage: React.FC = () => {
           <div className="card text-center py-10">
             <span className="text-5xl block mb-3">🐕</span>
             <h3 className="text-lg font-semibold text-text-dark mb-2">
-              No available dogs
+              Keine verfügbaren Hunde
             </h3>
             <p className="text-text-light mb-4">
-              You need an active, available dog profile to respond.
+              Sie benötigen ein aktives, verfügbares Hundeprofil, um zu antworten.
             </p>
-            <Button onClick={() => navigate('/owner/dogs/new')}>Add a Dog</Button>
+            <Button onClick={() => navigate('/owner/dogs/new')}>Hund anlegen</Button>
           </div>
         ) : (
           <div className="card space-y-4">
             <Select
-              label="Choose your dog"
-              placeholder="Select a dog..."
-              options={[
-                ...dogs.map((dog) => ({
-                  value: dog.id,
-                  label: `${dog.name}${dog.blood_type ? ` (${dog.blood_type.replace(/_/g, ' ')})` : ''}`,
-                })),
-              ]}
+              label="Hund auswählen"
+              placeholder="Hund auswählen…"
+              options={dogs.map((dog) => ({
+                value: dog.id,
+                label: `${dog.name}${dog.blood_type ? ` (${formatBloodType(dog.blood_type, { short: true })})` : ''}`,
+              }))}
               value={selectedDogId}
               onChange={(e) => setSelectedDogId(e.target.value)}
             />
 
             {selectedDog && (
-              <div
-                className={`p-3 rounded-input text-sm ${
-                  recentlyDonated
-                    ? 'bg-red-50 border border-red-200 text-red-700'
-                    : 'bg-green-50 border border-green-200 text-green-700'
-                }`}
-              >
+              <AlertBanner variant={recentlyDonated ? 'error' : 'success'}>
                 {recentlyDonated
-                  ? `⚠️ ${selectedDog.name} donated only ${weeksSince} weeks ago — clinics require 8+ weeks between donations.`
-                  : `✅ ${selectedDog.name} looks eligible to donate.`}
-              </div>
+                  ? `${selectedDog.name} hat vor weniger als 8 Wochen gespendet — Tierkliniken erwarten mindestens 8 Wochen Abstand zwischen zwei Spenden.`
+                  : `${selectedDog.name} ist voraussichtlich spendetauglich.`}
+              </AlertBanner>
             )}
 
             <div>
-              <p className="block text-sm font-medium text-text-dark mb-2">Your answer</p>
+              <p className="block text-sm font-medium text-text-dark mb-2">Ihre Antwort</p>
               <div className="flex flex-col sm:flex-row gap-4">
                 {([ResponseStatus.ACCEPTED, ResponseStatus.DECLINED] as const).map(
                   (status) => (
@@ -193,7 +190,7 @@ export const RespondToRequestPage: React.FC = () => {
                         onChange={() => setDecision(status)}
                         className="mr-2"
                       />
-                      {status === ResponseStatus.ACCEPTED ? 'I can help! ✅' : 'Not this time'}
+                      {status === ResponseStatus.ACCEPTED ? 'Ich kann helfen ✓' : 'Dieses Mal leider nicht'}
                     </label>
                   )
                 )}
@@ -201,25 +198,19 @@ export const RespondToRequestPage: React.FC = () => {
             </div>
 
             <Textarea
-              label="Message to the clinic (optional)"
-              placeholder="Availability questions, timing…"
+              label="Nachricht an die Tierklinik (optional)"
+              placeholder="Fragen zur Verfügbarkeit, Terminwünsche…"
               rows={3}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
             />
-
-            {apiError && (
-              <div className="p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
-                {apiError}
-              </div>
-            )}
 
             <Button
               onClick={() => void handleSubmit()}
               disabled={submitting || !selectedDogId || recentlyDonated}
               fullWidth
             >
-              {submitting ? 'Sending…' : 'Submit Response'}
+              {submitting ? 'Wird gesendet…' : 'Antwort senden'}
             </Button>
           </div>
         )}

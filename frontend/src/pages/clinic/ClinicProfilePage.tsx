@@ -1,7 +1,7 @@
 /**
- * Clinic Profile Page
- * Staff register their veterinary clinic (POST /clinics) or update it (PUT /clinics/{id}).
- * Shows a clear approval status once a clinic exists.
+ * Klinikprofil
+ * Tierkliniken registrieren sich (POST /clinics) oder aktualisieren ihre Daten (PUT /clinics/{id}).
+ * Zeigt den Freigabe-Status an, sobald eine Klinik existiert.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -10,6 +10,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
+import { AlertBanner } from '../../components/common/AlertBanner';
+import { LoadingState } from '../../components/common/LoadingState';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { clinicService } from '../../services/clinicService';
@@ -22,26 +24,26 @@ const coordinate = (min: number, max: number, label: string) =>
     .trim()
     .refine(
       (v) => v === '' || (!Number.isNaN(Number(v)) && Number(v) >= min && Number(v) <= max),
-      { message: `${label} must be a number between ${min} and ${max}` }
+      { message: `${label} muss eine Zahl zwischen ${min} und ${max} sein.` }
     );
 
 const clinicSchema = z
   .object({
-    name: z.string().trim().min(2, 'Clinic name is required').max(255, 'Clinic name is too long'),
-    address: z.string().trim().min(3, 'Street address is required').max(500, 'Address is too long'),
-    city: z.string().trim().min(2, 'City is required').max(100, 'City is too long'),
-    postal_code: z.string().trim().min(3, 'Postal code is required').max(20, 'Postal code is too long'),
-    phone: z.string().trim().min(5, 'Enter a valid phone number').max(30, 'Phone number is too long'),
-    email: z.email('Enter a valid email address'),
-    latitude: coordinate(-90, 90, 'Latitude'),
-    longitude: coordinate(-180, 180, 'Longitude'),
+    name: z.string().trim().min(2, 'Bitte geben Sie den Namen Ihrer Tierklinik an.').max(255, 'Der Name der Tierklinik ist zu lang.'),
+    address: z.string().trim().min(3, 'Bitte geben Sie Straße und Hausnummer an.').max(500, 'Die Adresse ist zu lang.'),
+    city: z.string().trim().min(2, 'Bitte geben Sie die Stadt an.').max(100, 'Der Stadtname ist zu lang.'),
+    postal_code: z.string().trim().min(3, 'Bitte geben Sie die Postleitzahl an.').max(20, 'Die Postleitzahl ist zu lang.'),
+    phone: z.string().trim().min(5, 'Bitte geben Sie eine gültige Telefonnummer an.').max(30, 'Die Telefonnummer ist zu lang.'),
+    email: z.email('Bitte geben Sie eine gültige E-Mail-Adresse ein.'),
+    latitude: coordinate(-90, 90, 'Der Breitengrad'),
+    longitude: coordinate(-180, 180, 'Der Längengrad'),
   })
   .superRefine((data, ctx) => {
     if ((data.latitude === '') !== (data.longitude === '')) {
       ctx.addIssue({
         code: 'custom',
         path: [data.latitude === '' ? 'latitude' : 'longitude'],
-        message: 'Enter both latitude and longitude, or leave both empty',
+        message: 'Bitte geben Sie Breitengrad und Längengrad gemeinsam an oder lassen Sie beide Felder leer.',
       });
     }
   });
@@ -77,33 +79,22 @@ function toPayload(data: ClinicFormData): ClinicCreate {
 
 const StatusBanner: React.FC<{ approved: boolean }> = ({ approved }) =>
   approved ? (
-    <div
-      role="status"
-      className="mb-6 flex items-start gap-3 p-4 rounded-input border border-green-300 bg-green-50 text-green-900"
-    >
-      <span aria-hidden="true" className="text-2xl">✅</span>
-      <div>
-        <p className="font-semibold">Approved &amp; Active</p>
-        <p className="text-sm">
-          Your clinic is approved. You can post blood donation requests and dog owners will see them.
-        </p>
-      </div>
-    </div>
+    <AlertBanner variant="success" className="mb-6">
+      <p className="font-semibold">Freigegeben &amp; aktiv</p>
+      <p className="text-sm">
+        Ihre Tierklinik ist freigegeben. Sie können Blutspendeanfragen erstellen – Hundehalter:innen
+        sehen diese dann.
+      </p>
+    </AlertBanner>
   ) : (
-    <div
-      role="status"
-      className="mb-6 flex items-start gap-3 p-4 rounded-input border border-amber-300 bg-amber-50 text-amber-900"
-    >
-      <span aria-hidden="true" className="text-2xl">⏳</span>
-      <div>
-        <p className="font-semibold">Pending Admin Approval</p>
-        <p className="text-sm">
-          An administrator checks every clinic before it can post requests. This keeps dog owners
-          safe. You can still correct your details below. You will be able to post requests as soon
-          as your clinic is approved.
-        </p>
-      </div>
-    </div>
+    <AlertBanner variant="warning" className="mb-6">
+      <p className="font-semibold">Freigabe ausstehend</p>
+      <p className="text-sm">
+        Ein Administrator prüft jede Tierklinik, bevor sie Anfragen erstellen kann. Das schützt
+        Hundehalter:innen. Sie können Ihre Angaben unten jederzeit korrigieren. Sobald Ihre
+        Tierklinik freigegeben ist, können Sie Anfragen erstellen.
+      </p>
+    </AlertBanner>
   );
 
 interface ClinicFormProps {
@@ -137,9 +128,9 @@ const ClinicForm: React.FC<ClinicFormProps> = ({ clinic, onSaved }) => {
       setSaved(true);
       onSaved(result);
     } catch (err) {
-      console.error('Error saving clinic:', err);
+      console.error('Fehler beim Speichern der Tierklinik:', err);
       setApiError(
-        apiErrorMessage(err, 'We could not save your clinic. Please check the details and try again.')
+        apiErrorMessage(err, 'Ihre Klinikdaten konnten nicht gespeichert werden. Bitte prüfen Sie die Angaben und versuchen Sie es erneut.')
       );
     }
   };
@@ -147,64 +138,58 @@ const ClinicForm: React.FC<ClinicFormProps> = ({ clinic, onSaved }) => {
   const fillCurrentCoordinates = () => {
     setGeoMessage(null);
     if (!navigator.geolocation) {
-      setGeoMessage('Your browser cannot share its location. Please enter the coordinates by hand.');
+      setGeoMessage('Ihr Browser kann den Standort nicht teilen. Bitte geben Sie die Koordinaten von Hand ein.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setValue('latitude', pos.coords.latitude.toFixed(6), { shouldValidate: true });
         setValue('longitude', pos.coords.longitude.toFixed(6), { shouldValidate: true });
-        setGeoMessage('Coordinates filled in from your current location.');
+        setGeoMessage('Die Koordinaten wurden von Ihrem aktuellen Standort übernommen.');
       },
-      () => setGeoMessage('We could not read your location. Please allow access or enter it by hand.')
+      () => setGeoMessage('Wir konnten Ihren Standort nicht ermitteln. Bitte erlauben Sie den Zugriff oder geben Sie ihn von Hand ein.')
     );
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4" noValidate>
       {apiError && (
-        <div role="alert" className="p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
-          <span aria-hidden="true">⚠️ </span>
-          {apiError}
-        </div>
+        <AlertBanner variant="error">{apiError}</AlertBanner>
       )}
       {saved && clinic && (
-        <div role="status" className="p-4 bg-green-50 border border-green-200 rounded-input text-green-800">
-          <span aria-hidden="true">✅ </span>
-          Clinic details saved.
-        </div>
+        <AlertBanner variant="success">Klinikdaten gespeichert.</AlertBanner>
       )}
 
-      <Input id="clinic-name" label="Clinic name" autoComplete="organization"
+      <Input id="clinic-name" label="Klinikname" autoComplete="organization"
         error={errors.name?.message} {...register('name')} />
-      <Input id="clinic-address" label="Street address" autoComplete="street-address"
+      <Input id="clinic-address" label="Straße & Hausnummer" autoComplete="street-address"
         error={errors.address?.message} {...register('address')} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input id="clinic-city" label="City" autoComplete="address-level2"
+        <Input id="clinic-city" label="Stadt" autoComplete="address-level2"
           error={errors.city?.message} {...register('city')} />
-        <Input id="clinic-postal-code" label="Postal code" autoComplete="postal-code"
+        <Input id="clinic-postal-code" label="Postleitzahl" autoComplete="postal-code"
           error={errors.postal_code?.message} {...register('postal_code')} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input id="clinic-phone" label="Phone" type="tel" autoComplete="tel"
+        <Input id="clinic-phone" label="Telefonnummer" type="tel" autoComplete="tel"
           error={errors.phone?.message} {...register('phone')} />
-        <Input id="clinic-email" label="Clinic email" type="email" autoComplete="email"
+        <Input id="clinic-email" label="E-Mail-Adresse" type="email" autoComplete="email"
           error={errors.email?.message} {...register('email')} />
       </div>
 
       <fieldset className="space-y-3">
-        <legend className="text-sm font-medium text-text-dark">Location on the map (optional)</legend>
+        <legend className="text-sm font-medium text-text-dark">Standort auf der Karte (optional)</legend>
         <p className="text-sm text-text-light">
-          Coordinates help dog owners find requests close to them.
+          Koordinaten helfen Hundehalter:innen, Anfragen in ihrer Nähe zu finden.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input id="clinic-latitude" label="Latitude" inputMode="decimal" placeholder="e.g., 52.520008"
+          <Input id="clinic-latitude" label="Breitengrad" inputMode="decimal" placeholder="z. B. 52.520008"
             error={errors.latitude?.message} {...register('latitude')} />
-          <Input id="clinic-longitude" label="Longitude" inputMode="decimal" placeholder="e.g., 13.404954"
+          <Input id="clinic-longitude" label="Längengrad" inputMode="decimal" placeholder="z. B. 13.404954"
             error={errors.longitude?.message} {...register('longitude')} />
         </div>
         <Button type="button" variant="secondary" className="min-h-[44px]" onClick={fillCurrentCoordinates}>
-          📍 Use current clinic coordinates
+          📍 Aktuelle Klinik-Koordinaten verwenden
         </Button>
         {geoMessage && (
           <p role="status" className="text-sm text-text-light">{geoMessage}</p>
@@ -216,10 +201,10 @@ const ClinicForm: React.FC<ClinicFormProps> = ({ clinic, onSaved }) => {
           to="/clinic"
           className="btn-secondary min-h-[44px] inline-flex items-center justify-center text-center"
         >
-          Back to dashboard
+          Zurück zur Übersicht
         </Link>
         <Button type="submit" className="min-h-[44px]" disabled={isSubmitting} fullWidth>
-          {isSubmitting ? 'Saving…' : clinic ? 'Save changes' : 'Register clinic'}
+          {isSubmitting ? 'Speichern…' : clinic ? 'Änderungen speichern' : 'Tierklinik registrieren'}
         </Button>
       </div>
     </form>
@@ -238,8 +223,8 @@ export const ClinicProfilePage: React.FC = () => {
         const mine = await clinicService.getMyClinic();
         if (!cancelled) setClinic(mine);
       } catch (err) {
-        console.error('Error loading clinic profile:', err);
-        if (!cancelled) setLoadError('We could not load your clinic. Please refresh the page.');
+        console.error('Fehler beim Laden des Klinikprofils:', err);
+        if (!cancelled) setLoadError('Ihre Klinikdaten konnten nicht geladen werden. Bitte laden Sie die Seite neu.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -254,25 +239,19 @@ export const ClinicProfilePage: React.FC = () => {
     <DashboardLayout>
       <div className="p-4 md:p-8 max-w-2xl mx-auto">
         {loading ? (
-          <div className="flex items-center justify-center py-20" role="status">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent" aria-hidden="true"></div>
-            <p className="ml-4 text-text-light">Loading clinic profile...</p>
-          </div>
+          <LoadingState label="Klinikprofil wird geladen…" />
         ) : loadError ? (
-          <div role="alert" className="p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
-            <span aria-hidden="true">⚠️ </span>
-            {loadError}
-          </div>
+          <AlertBanner variant="error">{loadError}</AlertBanner>
         ) : (
           <>
             <div className="mb-6">
               <h1 className="text-3xl font-bold text-text-dark mb-2">
-                {clinic ? 'Clinic Profile' : 'Register Your Veterinary Clinic'}
+                {clinic ? 'Klinikprofil verwalten' : 'Tierklinik registrieren'}
               </h1>
               <p className="text-text-light">
                 {clinic
-                  ? 'Review and update how your clinic appears to dog owners.'
-                  : 'Tell us about your clinic. An administrator will review it before you can post blood donation requests.'}
+                  ? 'Prüfen und aktualisieren Sie, wie Ihre Tierklinik für Hundehalter:innen sichtbar ist.'
+                  : 'Erzählen Sie uns von Ihrer Tierklinik. Ein Administrator prüft sie, bevor Sie Blutspendeanfragen erstellen können.'}
               </p>
             </div>
             {clinic && <StatusBanner approved={clinic.is_approved} />}

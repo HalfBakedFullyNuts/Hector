@@ -23,6 +23,7 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({
             {/* Logo / Brand: blood drop with paw emblem in brand colors */}
             <Link
               to="/"
+              aria-label="Startseite"
               className="flex items-center gap-2 rounded-button focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-blue"
             >
               <svg viewBox="0 0 40 40" className="w-10 h-10" aria-hidden="true" focusable="false">
@@ -48,13 +49,13 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({
                 to="/login"
                 className="text-text-light hover:text-text-dark transition-colors"
               >
-                Sign In
+                Anmelden
               </Link>
               <Link
                 to="/register"
-                className="px-4 py-2 bg-primary-blue hover:bg-primary-blue-hover text-text-dark font-medium rounded-button transition-colors"
+                className="btn-primary px-4 py-2"
               >
-                Register
+                Registrieren
               </Link>
             </nav>
           </div>

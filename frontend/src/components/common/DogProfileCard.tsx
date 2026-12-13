@@ -5,6 +5,7 @@
 
 import React from 'react';
 import type { DogProfile } from '../../types/dog';
+import { formatBloodType, formatDateDe, formatDogSex } from '../../utils/formatters';
 
 interface DogProfileCardProps {
   dog: DogProfile;
@@ -19,9 +20,7 @@ export const DogProfileCard: React.FC<DogProfileCardProps> = ({ dog, onClick }) 
   const eligibilityStatus = getEligibilityStatus(dog, ageYears);
 
   // Format blood type for display
-  const bloodTypeDisplay = dog.blood_type
-    ? dog.blood_type.replace('DEA_', 'DEA ').replace(/_/g, ' ')
-    : 'Unknown';
+  const bloodTypeDisplay = formatBloodType(dog.blood_type, { anyLabel: 'Unbekannt' });
 
   return (
     <div
@@ -35,7 +34,9 @@ export const DogProfileCard: React.FC<DogProfileCardProps> = ({ dog, onClick }) 
           <h3 className="text-xl font-semibold text-text-dark mb-1">
             {dog.name}
           </h3>
-          <p className="text-sm text-text-light">{dog.breed}</p>
+          <p className="text-sm text-text-light">
+            {dog.breed ?? 'Mischling'} · {formatDogSex(dog.sex)}
+          </p>
         </div>
         <div
           className={`px-3 py-1 rounded-full text-xs font-medium ${dog.is_available_for_donation
@@ -43,41 +44,45 @@ export const DogProfileCard: React.FC<DogProfileCardProps> = ({ dog, onClick }) 
             : 'bg-gray-200 text-gray-600'
             }`}
         >
-          {dog.is_available_for_donation ? 'Available' : 'Paused'}
+          {dog.is_available_for_donation ? 'Verfügbar' : 'Pausiert'}
         </div>
       </div>
 
       {/* Dog Photo */}
       <div className="w-full h-40 bg-base-off-white rounded-input mb-4 flex items-center justify-center overflow-hidden">
         {dog.photo_url ? (
-          <img src={dog.photo_url} alt={dog.name} className="w-full h-full object-cover" />
+          <img
+            src={dog.photo_url}
+            alt={`Foto von ${dog.name}`}
+            className="w-full h-full object-cover"
+          />
         ) : (
-          <span className="text-6xl">🐕</span>
+          <span className="text-6xl" aria-hidden="true">🐕</span>
         )}
       </div>
 
       {/* Details Grid */}
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div>
-          <p className="text-xs text-text-light mb-1">Age</p>
+          <p className="text-xs text-text-light mb-1">Alter</p>
           <p className="text-sm font-medium text-text-dark">
-            {ageYears} {ageYears === 1 ? 'year' : 'years'}
+            {ageYears} {ageYears === 1 ? 'Jahr' : 'Jahre'}
           </p>
         </div>
         <div>
-          <p className="text-xs text-text-light mb-1">Weight</p>
+          <p className="text-xs text-text-light mb-1">Gewicht</p>
           <p className="text-sm font-medium text-text-dark">{dog.weight_kg} kg</p>
         </div>
         <div>
-          <p className="text-xs text-text-light mb-1">Blood Type</p>
+          <p className="text-xs text-text-light mb-1">Blutgruppe</p>
           <p className="text-sm font-medium text-text-dark">{bloodTypeDisplay}</p>
         </div>
         <div>
-          <p className="text-xs text-text-light mb-1">Last Donation</p>
+          <p className="text-xs text-text-light mb-1">Letzte Spende</p>
           <p className="text-sm font-medium text-text-dark">
             {dog.last_donation_date
-              ? formatDate(dog.last_donation_date)
-              : 'Never'}
+              ? formatDateDe(dog.last_donation_date)
+              : 'Noch nie'}
           </p>
         </div>
       </div>
@@ -90,7 +95,7 @@ export const DogProfileCard: React.FC<DogProfileCardProps> = ({ dog, onClick }) 
           }`}
       >
         <span className="font-medium">
-          {eligibilityStatus.eligible ? '✅ Eligible' : '⚠️ Not Eligible'}
+          {eligibilityStatus.eligible ? '✅ Spendetauglich' : '⚠️ Derzeit nicht spendetauglich'}
         </span>
         {!eligibilityStatus.eligible && eligibilityStatus.reason && (
           <p className="text-xs mt-1">{eligibilityStatus.reason}</p>
@@ -115,19 +120,19 @@ function getEligibilityStatus(
   ageYears: number
 ): { eligible: boolean; reason?: string } {
   if (!dog.is_active) {
-    return { eligible: false, reason: 'Marked as unavailable' };
+    return { eligible: false, reason: 'Derzeit als nicht verfügbar markiert' };
   }
 
   if (dog.weight_kg < 25) {
-    return { eligible: false, reason: 'Must weigh at least 25kg' };
+    return { eligible: false, reason: 'Mindestens 25 kg Körpergewicht erforderlich' };
   }
 
   if (ageYears < 1) {
-    return { eligible: false, reason: 'Must be at least 1 year old' };
+    return { eligible: false, reason: 'Mindestens 1 Jahr alt erforderlich' };
   }
 
   if (ageYears > 8) {
-    return { eligible: false, reason: 'Must be 8 years or younger' };
+    return { eligible: false, reason: 'Höchstens 8 Jahre alt' };
   }
 
   if (dog.last_donation_date) {
@@ -137,24 +142,15 @@ function getEligibilityStatus(
       (today.getTime() - lastDonation.getTime()) / (7 * 24 * 60 * 60 * 1000)
     );
     if (weeksSince < 8) {
+      const remaining = 8 - weeksSince;
       return {
         eligible: false,
-        reason: `Must wait ${8 - weeksSince} more weeks since last donation`,
+        reason: `Noch ${remaining} ${remaining === 1 ? 'Woche' : 'Wochen'} Wartezeit seit der letzten Spende`,
       };
     }
   }
 
   return { eligible: true };
-}
-
-function formatDate(dateString: string): string {
-  const date = new Date(dateString);
-  const options: Intl.DateTimeFormatOptions = {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  };
-  return date.toLocaleDateString('en-US', options);
 }
 
 export default DogProfileCard;

@@ -1,5 +1,5 @@
 /**
- * AdminAuditLogPage tests: newest-first list, badges, pagination, states
+ * AdminAuditLogPage-Tests: Neueste-zuerst-Liste, Badges, Seitennavigation, Zustände
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 describe('AdminAuditLogPage', () => {
-  it('renders privileged actions newest-first with badges, target, actor and details', async () => {
+  it('rendert privilegierte Aktionen neueste-zuerst mit Badges, Ziel, Akteur und Details', async () => {
     mocks.getAuditLog.mockResolvedValue([
       makeEntry({ id: 'n1', action: 'user.delete', target_type: 'user', target_id: 'u9', details: { reason: 'spam' }, created_at: '2026-12-12T09:00:00Z' }),
       makeEntry({ id: 'n2', action: 'clinic.reject', target_type: 'clinic', target_id: 'c7', details: { rejection_reason: 'unverified' }, created_at: '2026-12-11T09:00:00Z' }),
@@ -74,44 +74,44 @@ describe('AdminAuditLogPage', () => {
     renderPage();
 
     const table = await screen.findByRole('table');
-    const rows = within(table).getAllByRole('row').slice(1); // skip header
+    const rows = within(table).getAllByRole('row').slice(1); // Kopfzeile überspringen
     const order = rows.map((r) => r.textContent ?? '');
-    expect(order[0]).toContain('User Deleted');
-    expect(order[1]).toContain('Clinic Rejected');
-    expect(order[2]).toContain('User Toggled');
-    expect(order[3]).toContain('Clinic Approved');
+    expect(order[0]).toContain('Konto gelöscht');
+    expect(order[1]).toContain('Klinik abgelehnt');
+    expect(order[2]).toContain('Konto umgeschaltet');
+    expect(order[3]).toContain('Klinik freigegeben');
 
     expect(within(table).getByText('u9')).toBeInTheDocument();
     expect(within(table).getAllByText('admin-1').length).toBeGreaterThan(0);
-    expect(within(table).getByText(/reason: spam/)).toBeInTheDocument();
-    expect(within(table).getByText(/rejection reason: unverified/)).toBeInTheDocument();
+    expect(within(table).getByText(/Grund: spam/)).toBeInTheDocument();
+    expect(within(table).getByText(/Ablehnungsgrund: unverified/)).toBeInTheDocument();
 
-    // Newest-first fetch parameters
+    // Parameter des newest-first-Abrufs
     expect(mocks.getAuditLog).toHaveBeenCalledWith(25, 0);
   });
 
-  it('paginates with Previous/Next at limit 25', async () => {
+  it('navigiert seitenweise mit Zurück/Weiter bei Limit 25', async () => {
     mocks.getAuditLog
       .mockResolvedValueOnce(makeEntries(25))
       .mockResolvedValueOnce(makeEntries(3));
     const user = userEvent.setup();
     renderPage();
 
-    const next = await screen.findByRole('button', { name: 'Next' });
+    const next = await screen.findByRole('button', { name: /weiter/i });
     expect(next).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /zurück/i })).toBeDisabled();
 
     await user.click(next);
 
     expect(mocks.getAuditLog).toHaveBeenLastCalledWith(25, 25);
-    expect(await screen.findByText('Page 2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(await screen.findByText('Seite 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /weiter/i })).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: 'Previous' }));
+    await user.click(screen.getByRole('button', { name: /zurück/i }));
     expect(mocks.getAuditLog).toHaveBeenLastCalledWith(25, 0);
   });
 
-  it('keeps Previous available when a later page comes back empty', async () => {
+  it('hält Zurück verfügbar, wenn eine spätere Seite leer zurückkommt', async () => {
     mocks.getAuditLog
       .mockResolvedValueOnce(makeEntries(25))
       .mockResolvedValueOnce([])
@@ -119,36 +119,36 @@ describe('AdminAuditLogPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await user.click(await screen.findByRole('button', { name: /weiter/i }));
 
-    expect(await screen.findByText('No more entries on this page.')).toBeInTheDocument();
-    expect(screen.getByText('Page 2')).toBeInTheDocument();
-    const previous = screen.getByRole('button', { name: 'Previous' });
+    expect(await screen.findByText('Keine weiteren Einträge auf dieser Seite.')).toBeInTheDocument();
+    expect(screen.getByText('Seite 2')).toBeInTheDocument();
+    const previous = screen.getByRole('button', { name: /zurück/i });
     expect(previous).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /weiter/i })).toBeDisabled();
 
     await user.click(previous);
     expect(mocks.getAuditLog).toHaveBeenLastCalledWith(25, 0);
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });
 
-  it('shows an empty state when there are no entries', async () => {
+  it('zeigt einen Leerzustand, wenn es keine Einträge gibt', async () => {
     mocks.getAuditLog.mockResolvedValue([]);
     renderPage();
 
     expect(
-      await screen.findByText(/No audit entries yet\. Privileged actions will appear here\./)
+      await screen.findByText(/Noch keine Einträge\. Privilegierte Aktionen erscheinen hier\./)
     ).toBeInTheDocument();
   });
 
-  it('shows an error state with retry when loading fails', async () => {
+  it('zeigt einen Fehlerzustand mit erneutem Versuch, wenn das Laden fehlschlägt', async () => {
     mocks.getAuditLog.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce([]);
     const user = userEvent.setup();
     renderPage();
 
-    expect(await screen.findByText('Failed to load the audit log.')).toBeInTheDocument();
+    expect(await screen.findByText('Das Prüfprotokoll konnte nicht geladen werden.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     expect(mocks.getAuditLog).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,6 +1,6 @@
 /**
- * Dog Profile Form Page
- * Create or edit a dog profile; includes photo upload (T-1001)
+ * Hundeprofil-Formular
+ * Hundeprofil anlegen oder bearbeiten; inkl. Foto-Upload (T-1001)
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -13,21 +13,25 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Textarea } from '../../components/common/Textarea';
 import { Button } from '../../components/common/Button';
+import { AlertBanner } from '../../components/common/AlertBanner';
+import { LoadingState } from '../../components/common/LoadingState';
 import { dogService } from '../../services/dogService';
+import { apiErrorMessage } from '../../utils/apiError';
+import { formatBloodType, formatDogSex } from '../../utils/formatters';
 import { BloodType, DogSex } from '../../types/dog';
 
-// Validation schema
+// Validierungsschema
 const dogProfileSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(100, 'Name is too long'),
-  breed: z.string().max(100, 'Breed is too long').optional(),
-  date_of_birth: z.string().min(1, 'Date of birth is required').refine(
+  name: z.string().min(1, 'Bitte geben Sie den Namen Ihres Hundes an.').max(100, 'Der Name ist zu lang.'),
+  breed: z.string().max(100, 'Die Rassebezeichnung ist zu lang.').optional(),
+  date_of_birth: z.string().min(1, 'Bitte geben Sie das Geburtsdatum an.').refine(
     (dateStr) => {
       const date = new Date(dateStr);
       const today = new Date();
       const ageInYears = (today.getTime() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
       return ageInYears >= 1;
     },
-    { message: 'Dog must be at least 1 year old' }
+    { message: 'Ihr Hund muss mindestens 1 Jahr alt sein.' }
   ).refine(
     (dateStr) => {
       const date = new Date(dateStr);
@@ -35,18 +39,22 @@ const dogProfileSchema = z.object({
       const ageInYears = (today.getTime() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
       return ageInYears <= 8;
     },
-    { message: 'Dog must be 8 years or younger for donation eligibility' }
+    { message: 'Ihr Hund muss höchstens 8 Jahre alt sein, um spendeberechtigt zu sein.' }
   ),
   weight_kg: z.coerce
     .number()
-    .min(25, 'Dog must weigh at least 25kg for donation eligibility')
-    .max(100, 'Weight seems unusually high, please verify'),
+    .min(25, 'Ihr Hund muss mindestens 25 kg wiegen, um spendeberechtigt zu sein.')
+    .max(100, 'Das Gewicht erscheint ungewöhnlich hoch. Bitte prüfen Sie die Angabe.'),
   sex: z.nativeEnum(DogSex),
   blood_type: z.string().optional(),
-  medical_notes: z.string().max(2000, 'Health notes are too long').optional(),
+  medical_notes: z.string().max(2000, 'Die Gesundheitshinweise sind zu lang.').optional(),
 });
 
 type DogProfileFormData = z.infer<typeof dogProfileSchema>;
+
+/** Deutsche Bezeichnung einer Blutgruppe; übernimmt formatBloodType und übersetzt Reste */
+const blutgruppeLabel = (bt: string): string =>
+  formatBloodType(bt).replace(/POSITIVE$/, 'positiv').replace(/NEGATIVE$/, 'negativ');
 
 export const DogProfileForm: React.FC = () => {
   const navigate = useNavigate();
@@ -60,6 +68,8 @@ export const DogProfileForm: React.FC = () => {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [existingPhotoUrl, setExistingPhotoUrl] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const {
@@ -81,11 +91,11 @@ export const DogProfileForm: React.FC = () => {
     },
   });
 
-  // Watch date of birth to show eligibility info
+  // Geburtsdatum beobachten, um Spendetauglichkeit anzuzeigen
   const dateOfBirth = watch('date_of_birth');
   const weightKg = watch('weight_kg');
 
-  // Calculate eligibility indicators
+  // Spendetauglichkeit berechnen
   const eligibilityInfo = React.useMemo(() => {
     if (!dateOfBirth || !weightKg) return null;
 
@@ -94,9 +104,9 @@ export const DogProfileForm: React.FC = () => {
     const ageInYears = (today.getTime() - birthDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
 
     const issues: string[] = [];
-    if (ageInYears < 1) issues.push('Too young (must be 1+ years)');
-    if (ageInYears > 8) issues.push('Too old (must be 8 years or younger)');
-    if (weightKg < 25) issues.push('Too light (must be 25+ kg)');
+    if (ageInYears < 1) issues.push('Zu jung (mindestens 1 Jahr)');
+    if (ageInYears > 8) issues.push('Zu alt (höchstens 8 Jahre)');
+    if (weightKg < 25) issues.push('Zu leicht (mindestens 25 kg)');
 
     return {
       ageInYears: Math.floor(ageInYears * 10) / 10,
@@ -121,8 +131,8 @@ export const DogProfileForm: React.FC = () => {
       setIsAvailable(dog.is_available_for_donation);
       setExistingPhotoUrl(dog.photo_url);
     } catch (err) {
-      console.error('Error loading dog:', err);
-      setApiError('Failed to load dog profile. Please try again.');
+      console.error('Fehler beim Laden des Hundeprofils:', err);
+      setApiError(apiErrorMessage(err, 'Das Hundeprofil konnte nicht geladen werden. Bitte versuchen Sie es erneut.'));
     } finally {
       setLoading(false);
     }
@@ -159,60 +169,63 @@ export const DogProfileForm: React.FC = () => {
       let savedDogId = dogId;
       if (isEditMode && dogId) {
         await dogService.updateDog(dogId, submitData);
-        setSuccessMessage('Dog profile updated successfully!');
+        setSuccessMessage('Hundeprofil wurde erfolgreich aktualisiert!');
       } else {
         const created = await dogService.createDog(submitData);
         savedDogId = created.id;
-        setSuccessMessage('Dog profile created successfully!');
+        setSuccessMessage('Hundeprofil wurde erfolgreich angelegt!');
       }
 
       if (photoFile && savedDogId) {
         await dogService.uploadPhoto(savedDogId, photoFile);
       }
 
-      // Redirect to dashboard after a short delay
+      // Nach kurzer Pause zur Übersicht weiterleiten
       setTimeout(() => {
         navigate('/owner');
       }, 1500);
     } catch (err: unknown) {
-      console.error('Error saving dog:', err);
+      console.error('Fehler beim Speichern des Hundeprofils:', err);
       setApiError(
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'Failed to save dog profile. Please try again.'
+        apiErrorMessage(err, 'Das Hundeprofil konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.')
       );
     }
   };
 
-  // Blood type options
+  const handleDelete = async () => {
+    if (!dogId) return;
+    setDeleting(true);
+    setApiError(null);
+    try {
+      await dogService.deleteDog(dogId);
+      navigate('/owner');
+    } catch (err) {
+      console.error('Fehler beim Löschen des Hundeprofils:', err);
+      setApiError(apiErrorMessage(err, 'Das Hundeprofil konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.'));
+    } finally {
+      setDeleting(false);
+      setShowDeleteConfirm(false);
+    }
+  };
+
+  // Blutgruppen-Optionen
   const bloodTypeOptions = [
-    { value: '', label: 'Unknown / Not tested' },
-    { value: BloodType.DEA_1_1_NEGATIVE, label: 'DEA 1.1 Negative (Universal Donor)' },
-    { value: BloodType.DEA_1_1_POSITIVE, label: 'DEA 1.1 Positive' },
-    { value: BloodType.DEA_1_2_POSITIVE, label: 'DEA 1.2 Positive' },
-    { value: BloodType.DEA_1_2_NEGATIVE, label: 'DEA 1.2 Negative' },
-    { value: BloodType.DEA_3_POSITIVE, label: 'DEA 3 Positive' },
-    { value: BloodType.DEA_3_NEGATIVE, label: 'DEA 3 Negative' },
-    { value: BloodType.DEA_4_POSITIVE, label: 'DEA 4 Positive' },
-    { value: BloodType.DEA_4_NEGATIVE, label: 'DEA 4 Negative' },
-    { value: BloodType.DEA_5_POSITIVE, label: 'DEA 5 Positive' },
-    { value: BloodType.DEA_5_NEGATIVE, label: 'DEA 5 Negative' },
-    { value: BloodType.DEA_7_POSITIVE, label: 'DEA 7 Positive' },
-    { value: BloodType.DEA_7_NEGATIVE, label: 'DEA 7 Negative' },
+    { value: '', label: 'Unbekannt / Nicht getestet' },
+    ...Object.values(BloodType)
+      .filter((bt) => bt !== BloodType.UNKNOWN)
+      .map((bt) => ({ value: bt, label: blutgruppeLabel(bt) })),
   ];
 
   const sexOptions = [
-    { value: DogSex.MALE, label: 'Male' },
-    { value: DogSex.FEMALE, label: 'Female' },
+    { value: DogSex.MALE, label: formatDogSex(DogSex.MALE) },
+    { value: DogSex.FEMALE, label: formatDogSex(DogSex.FEMALE) },
   ];
 
   if (loading) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent"></div>
-            <p className="mt-4 text-text-light">Loading dog profile...</p>
-          </div>
+          <LoadingState label="Hundeprofil wird geladen…" />
         </div>
       </DashboardLayout>
     );
@@ -221,65 +234,65 @@ export const DogProfileForm: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="p-4 md:p-8 max-w-3xl mx-auto">
-        {/* Header */}
+        {/* Kopfzeile */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-dark mb-2">
-            {isEditMode ? 'Edit Dog Profile' : 'Add New Dog'}
+            {isEditMode ? 'Hundeprofil bearbeiten' : 'Neuen Hund anlegen'}
           </h1>
           <p className="text-text-light">
             {isEditMode
-              ? "Update your dog's information to keep it accurate"
-              : "Add your dog's information to start helping save lives"}
+              ? 'Aktualisieren Sie die Angaben Ihres Hundes, damit alles aktuell bleibt'
+              : 'Hinterlegen Sie die Angaben Ihres Hundes und helfen Sie mit, Leben zu retten'}
           </p>
         </div>
 
-        {/* Success Message */}
+        {/* Erfolgsmeldung */}
         {successMessage && (
-          <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-input text-green-700">
-            ✅ {successMessage}
-          </div>
+          <AlertBanner variant="success" className="mb-6">
+            {successMessage}
+          </AlertBanner>
         )}
 
-        {/* Error Message */}
+        {/* Fehlermeldung */}
         {apiError && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+          <AlertBanner variant="error" className="mb-6">
             {apiError}
-          </div>
+          </AlertBanner>
         )}
 
-        {/* Form */}
+        {/* Formular */}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-          {/* Basic Information */}
+          {/* Grunddaten */}
           <div className="card">
             <h2 className="text-xl font-semibold text-text-dark mb-4">
-              Basic Information
+              Grunddaten
             </h2>
 
             <div className="space-y-4">
               <Input
-                label="Dog's Name"
-                placeholder="e.g., Max, Bella, Charlie"
+                label="Name Ihres Hundes"
+                placeholder="z. B. Max, Bella, Charlie"
                 error={errors.name?.message}
                 {...register('name')}
               />
 
               <Input
-                label="Breed"
-                placeholder="e.g., Golden Retriever, Mixed Breed"
+                label="Rasse"
+                placeholder="z. B. Golden Retriever, Mischling"
                 error={errors.breed?.message}
                 {...register('breed')}
               />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Input
-                  label="Date of Birth"
+                  label="Geburtsdatum"
                   type="date"
                   error={errors.date_of_birth?.message}
                   {...register('date_of_birth')}
                 />
 
                 <Input
-                  label="Weight (kg)"
+                  label="Gewicht (kg)"
                   type="number"
                   step="0.1"
                   min="0"
@@ -290,13 +303,13 @@ export const DogProfileForm: React.FC = () => {
               </div>
 
               <Select
-                label="Sex"
+                label="Geschlecht"
                 options={sexOptions}
                 error={errors.sex?.message}
                 {...register('sex')}
               />
 
-              {/* Eligibility Indicator */}
+              {/* Hinweis zur Spendetauglichkeit */}
               {eligibilityInfo && (
                 <div
                   className={`p-3 rounded-input text-sm ${eligibilityInfo.eligible
@@ -307,11 +320,11 @@ export const DogProfileForm: React.FC = () => {
                   <div className="flex items-center gap-2 mb-1">
                     <span className="font-medium">
                       {eligibilityInfo.eligible
-                        ? '✅ Eligible for Donation'
-                        : '⚠️ Not Currently Eligible'}
+                        ? '✅ Spendetauglich'
+                        : '⚠️ Derzeit nicht spendetauglich'}
                     </span>
                     <span className="text-xs">
-                      (Age: {eligibilityInfo.ageInYears} years, Weight: {weightKg} kg)
+                      (Alter: {eligibilityInfo.ageInYears} Jahre, Gewicht: {weightKg} kg)
                     </span>
                   </div>
                   {eligibilityInfo.issues.length > 0 && (
@@ -326,23 +339,23 @@ export const DogProfileForm: React.FC = () => {
             </div>
           </div>
 
-          {/* Medical Information */}
+          {/* Medizinische Angaben */}
           <div className="card">
             <h2 className="text-xl font-semibold text-text-dark mb-4">
-              Medical Information
+              Medizinische Angaben
             </h2>
 
             <div className="space-y-4">
               <Select
-                label="Blood Type"
+                label="Blutgruppe"
                 options={bloodTypeOptions}
                 error={errors.blood_type?.message}
                 {...register('blood_type')}
               />
 
               <Textarea
-                label="Health Notes (Optional)"
-                placeholder="Any health conditions, medications, or special considerations..."
+                label="Gesundheitshinweise (optional)"
+                placeholder="Vorerkrankungen, Medikamente oder besondere Hinweise…"
                 rows={4}
                 error={errors.medical_notes?.message}
                 {...register('medical_notes')}
@@ -350,10 +363,10 @@ export const DogProfileForm: React.FC = () => {
             </div>
           </div>
 
-          {/* Availability */}
+          {/* Verfügbarkeit */}
           <div className="card">
             <h2 className="text-xl font-semibold text-text-dark mb-4">
-              Donation Availability
+              Verfügbarkeit für Spenden
             </h2>
 
             <div className="flex items-start gap-3">
@@ -369,24 +382,24 @@ export const DogProfileForm: React.FC = () => {
                   htmlFor="is_available"
                   className="font-medium text-text-dark cursor-pointer"
                 >
-                  Available for blood donation
+                  Für Blutspenden verfügbar
                 </label>
                 <p className="text-sm text-text-light mt-1">
-                  Check this box if your dog is currently available to donate blood.
-                  You can update this anytime.
+                  Aktivieren Sie diese Option, wenn Ihr Hund derzeit Blut spenden kann.
+                  Sie können die Einstellung jederzeit ändern.
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Photo Upload (T-1001) */}
+          {/* Foto-Upload (T-1001) */}
           <div className="card">
-            <h2 className="text-xl font-semibold text-text-dark mb-4">Photo</h2>
+            <h2 className="text-xl font-semibold text-text-dark mb-4">Foto</h2>
 
             <div className="flex flex-col sm:flex-row items-center gap-6">
               <div className="w-32 h-32 bg-base-off-white rounded-input flex items-center justify-center overflow-hidden shrink-0">
                 {photoPreview ?? (existingPhotoUrl ? (
-                  <img src={existingPhotoUrl} alt="Dog" className="w-full h-full object-cover" />
+                  <img src={existingPhotoUrl} alt="Foto Ihres Hundes" className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-5xl">📷</span>
                 ))}
@@ -398,6 +411,7 @@ export const DogProfileForm: React.FC = () => {
                   type="file"
                   accept="image/jpeg,image/png"
                   className="hidden"
+                  aria-label="Foto Ihres Hundes auswählen"
                   onChange={handlePhotoChange}
                 />
                 <Button
@@ -405,21 +419,47 @@ export const DogProfileForm: React.FC = () => {
                   variant="secondary"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  Choose Photo
+                  Foto auswählen
                 </Button>
                 <p className="text-xs text-text-light mt-2">
-                  JPEG or PNG, up to 5 MB, max 2000×2000 pixels.
+                  JPEG oder PNG, bis 5 MB, maximal 2000×2000 Pixel.
                 </p>
                 {photoFile && (
                   <p className="text-xs text-green-700 mt-1">
-                    Selected: {photoFile.name} ({Math.round(photoFile.size / 1024)} KB)
+                    Ausgewählt: {photoFile.name} ({Math.round(photoFile.size / 1024)} KB)
                   </p>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Form Actions */}
+          {/* Löschen (nur im Bearbeiten-Modus) */}
+          {isEditMode && (
+            <div className="card">
+              <h2 className="text-xl font-semibold text-text-dark mb-4">Hundeprofil löschen</h2>
+              {showDeleteConfirm ? (
+                <div className="p-4 rounded-input bg-red-50 border border-red-200">
+                  <p className="text-sm text-red-700 mb-3">
+                    Möchten Sie dieses Hundeprofil wirklich löschen? Dieser Schritt kann nicht rückgängig gemacht werden.
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <Button onClick={() => void handleDelete()} disabled={deleting}>
+                      {deleting ? 'Wird gelöscht…' : 'Ja, löschen'}
+                    </Button>
+                    <Button variant="secondary" onClick={() => setShowDeleteConfirm(false)} disabled={deleting}>
+                      Abbrechen
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button type="button" variant="secondary" onClick={() => setShowDeleteConfirm(true)}>
+                  Hund löschen
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* Formular-Aktionen */}
           <div className="flex flex-col sm:flex-row gap-4">
             <Button
               type="button"
@@ -427,14 +467,14 @@ export const DogProfileForm: React.FC = () => {
               onClick={() => navigate('/owner')}
               disabled={isSubmitting}
             >
-              Cancel
+              Abbrechen
             </Button>
             <Button type="submit" disabled={isSubmitting} fullWidth>
               {isSubmitting
-                ? 'Saving...'
+                ? 'Speichern…'
                 : isEditMode
-                  ? 'Update Dog Profile'
-                  : 'Create Dog Profile'}
+                  ? 'Hundeprofil aktualisieren'
+                  : 'Hundeprofil anlegen'}
             </Button>
           </div>
         </form>

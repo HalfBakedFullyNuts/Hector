@@ -1,5 +1,5 @@
 /**
- * DonorDashboard tests: routes, available-dog count and the city banner
+ * DonorDashboard-Tests: Navigation, verfügbare Hunde und der Stadt-Hinweis
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -106,40 +106,40 @@ beforeEach(() => {
 });
 
 describe('DonorDashboard', () => {
-  it('counts only active dogs that are available for donation', async () => {
+  it('zählt nur aktive Hunde, die für Spenden verfügbar sind', async () => {
     renderPage();
-    expect(await screen.findByText('1 available')).toBeInTheDocument();
+    expect(await screen.findByText('1 verfügbar')).toBeInTheDocument();
   });
 
-  it('opens the respond page from a request', async () => {
+  it('öffnet über die Anfrage-Karte die Antwortseite', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole('button', { name: /offer to help/i }));
+    await user.click(await screen.findByRole('button', { name: /hilfe anbieten/i }));
     expect(screen.getByTestId('where')).toHaveTextContent('/owner/requests/r1/respond');
   });
 
-  it('sends the response View button to the responses list', async () => {
+  it('führt den „Ansehen“-Button einer Antwort zur Antwortenliste', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole('button', { name: 'View' }));
+    await user.click(await screen.findByRole('button', { name: 'Ansehen' }));
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/owner\/responses$/);
   });
 
-  it('hides the city banner when the owner already has a city', async () => {
+  it('zeigt den Stadt-Hinweis nicht an, wenn bereits eine Stadt hinterlegt ist', async () => {
     renderPage();
-    await screen.findByText('1 available');
-    expect(screen.queryByRole('region', { name: /set your city/i })).not.toBeInTheDocument();
+    await screen.findByText('1 verfügbar');
+    expect(screen.queryByRole('region', { name: /stadt festlegen/i })).not.toBeInTheDocument();
   });
 
-  it('shows a dismissible city banner linking to the profile page', async () => {
+  it('zeigt einen ausblendbaren Stadt-Hinweis mit Link zur Profilseite', async () => {
     authState.user = { city: null };
     const user = userEvent.setup();
     renderPage();
 
-    const banner = await screen.findByRole('region', { name: /set your city/i });
-    expect(screen.getByRole('link', { name: /set your city/i })).toHaveAttribute('href', '/owner/profile');
+    const banner = await screen.findByRole('region', { name: /stadt festlegen/i });
+    expect(screen.getByRole('link', { name: /stadt festlegen/i })).toHaveAttribute('href', '/owner/profile');
 
-    await user.click(screen.getByRole('button', { name: /dismiss/i }));
+    await user.click(screen.getByRole('button', { name: /ausblenden/i }));
     await waitFor(() => expect(banner).not.toBeInTheDocument());
     expect(localStorage.getItem('hector.cityBannerDismissed')).toBe('1');
   });

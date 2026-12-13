@@ -1,5 +1,5 @@
 /**
- * AdminUsersPage tests: self-lockout guard, debounced search, stale-response guard
+ * AdminUsersPage-Tests: Selbst-Ausschluss, Debounce der Suche, Schutz vor veralteten Antworten
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 describe('AdminUsersPage', () => {
-  it('hides Disable/Delete for the logged-in admin and shows a "You" badge', async () => {
+  it('blendet Deaktivieren/Löschen für den angemeldeten Admin aus und zeigt ein "Sie"-Badge', async () => {
     mocks.getUsers.mockResolvedValue([
       makeUser({ id: 'admin-1', email: 'admin@hector.test', role: 'admin' as never }),
       makeUser({ id: 'u1', email: 'owner@example.com' }),
@@ -73,36 +73,37 @@ describe('AdminUsersPage', () => {
     const ownRow = rows.find((r) => r.textContent?.includes('admin@hector.test'))!;
     const otherRow = rows.find((r) => r.textContent?.includes('owner@example.com'))!;
 
-    expect(within(ownRow).getByText('You')).toBeInTheDocument();
-    expect(within(ownRow).queryByRole('button', { name: /disable|enable/i })).toBeNull();
-    expect(within(ownRow).queryByRole('button', { name: /delete/i })).toBeNull();
+    expect(within(ownRow).getByText('Sie')).toBeInTheDocument();
+    expect(within(ownRow).queryByRole('button', { name: /deaktivieren|aktivieren/i })).toBeNull();
+    expect(within(ownRow).queryByRole('button', { name: /löschen/i })).toBeNull();
 
-    expect(within(otherRow).getByRole('button', { name: 'Disable' })).toBeInTheDocument();
-    expect(within(otherRow).getByRole('button', { name: /delete/i })).toBeInTheDocument();
+    expect(within(otherRow).getByRole('button', { name: 'Deaktivieren' })).toBeInTheDocument();
+    expect(within(otherRow).getByRole('button', { name: /löschen/i })).toBeInTheDocument();
   });
 
-  it('shows delete failures inside the dialog with role="alert"', async () => {
+  it('zeigt Lösch-Fehler innerhalb des Dialogs mit role="alert"', async () => {
     mocks.getUsers.mockResolvedValue([makeUser()]);
     mocks.deleteUser.mockRejectedValue(new Error('nope'));
     const user = userEvent.setup();
     renderPage();
 
     const table = await screen.findByRole('table');
-    await user.click(within(table).getByRole('button', { name: /delete/i }));
-    await user.click(screen.getByRole('button', { name: 'Delete User' }));
+    await user.click(within(table).getByRole('button', { name: /löschen/i }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/could not delete/i);
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/gelöscht/);
   });
 
-  it('debounces the email search by 300 ms', async () => {
+  it('verzögert (Debounce) die E-Mail-Suche um 300 ms', async () => {
     mocks.getUsers.mockResolvedValue([]);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderPage();
     await waitFor(() => expect(mocks.getUsers).toHaveBeenCalledTimes(1));
 
-    await user.type(screen.getByLabelText('Search by email'), 'abc');
+    await user.type(screen.getByLabelText('Nach E-Mail suchen'), 'abc');
     expect(mocks.getUsers).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -112,7 +113,7 @@ describe('AdminUsersPage', () => {
     expect(mocks.getUsers).toHaveBeenLastCalledWith(expect.objectContaining({ email: 'abc' }));
   });
 
-  it('ignores out-of-order responses from older requests', async () => {
+  it('ignoriert veraltete Antworten älterer Anfragen', async () => {
     let resolveFirst: (v: UserWithCounts[]) => void = () => {};
     mocks.getUsers
       .mockImplementationOnce(() => new Promise<UserWithCounts[]>((r) => (resolveFirst = r)))
@@ -120,8 +121,8 @@ describe('AdminUsersPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    // Changing a filter fires a second request while the first is still pending
-    await user.selectOptions(screen.getByLabelText('Role'), 'clinic_staff');
+    // Das Ändern eines Filters feuert eine zweite Anfrage, während die erste noch läuft
+    await user.selectOptions(screen.getByLabelText('Rolle'), 'clinic_staff');
     expect((await screen.findAllByText('new@example.com')).length).toBeGreaterThan(0);
 
     await act(async () => {

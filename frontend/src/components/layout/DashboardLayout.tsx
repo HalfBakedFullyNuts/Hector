@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { UserRole } from '../../types/auth';
+import { formatUserRole } from '../../utils/formatters';
 
 interface NavItem {
   path: string;
@@ -33,31 +34,31 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   const navItems: NavItem[] = (() => {
     if (user?.role === UserRole.DOG_OWNER) {
       return [
-        { path: '/owner', label: 'Dashboard', icon: '📊' },
-        { path: '/owner/requests', label: 'Browse Requests', icon: '🔍' },
-        { path: '/owner/responses', label: 'My Responses', icon: '📋' },
-        { path: '/owner/profile', label: 'Location & Profile', icon: '📍' },
+        { path: '/owner', label: 'Übersicht', icon: '📊' },
+        { path: '/owner/requests', label: 'Anfragen suchen', icon: '🔍' },
+        { path: '/owner/responses', label: 'Meine Antworten', icon: '📋' },
+        { path: '/owner/profile', label: 'Standort & Profil', icon: '📍' },
       ];
     }
     if (user?.role === UserRole.CLINIC_STAFF) {
       return [
-        { path: '/clinic', label: 'Dashboard', icon: '📊' },
-        { path: '/clinic/requests/new', label: 'New Request', icon: '🩸' },
-        { path: '/clinic/profile', label: 'Clinic Profile', icon: '🏥' },
+        { path: '/clinic', label: 'Übersicht', icon: '📊' },
+        { path: '/clinic/requests/new', label: 'Neue Anfrage', icon: '🩸' },
+        { path: '/clinic/profile', label: 'Klinikprofil', icon: '🏥' },
       ];
     }
     if (user?.role === UserRole.ADMIN) {
       return [
-        { path: '/manage', label: 'Statistics', icon: '📊' },
-        { path: '/manage/users', label: 'Users', icon: '👥' },
-        { path: '/manage/clinics', label: 'Clinics', icon: '🏥' },
-        { path: '/manage/audit-log', label: 'Audit Log', icon: '📜' },
+        { path: '/manage', label: 'Statistiken', icon: '📊' },
+        { path: '/manage/users', label: 'Benutzer', icon: '👥' },
+        { path: '/manage/clinics', label: 'Tierkliniken', icon: '🏥' },
+        { path: '/manage/audit-log', label: 'Prüfprotokoll', icon: '📜' },
       ];
     }
     return [];
   })();
 
-  const roleLabel = user?.role.replace('_', ' ') ?? '';
+  const roleLabel = formatUserRole(user?.role);
 
   const navList = (
     <ul className="space-y-2">
@@ -89,7 +90,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       <div className="md:hidden bg-white shadow-sm px-4 py-3 flex items-center justify-between">
         <Link to="/" className="text-xl font-bold text-primary-blue-text">Hector</Link>
         <button
-          aria-label="Toggle navigation"
+          aria-label="Navigation umschalten"
+          aria-expanded={menuOpen}
           className="p-2 rounded-button text-text-dark hover:bg-base-off-white"
           onClick={() => setMenuOpen((open) => !open)}
         >
@@ -105,7 +107,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
             className="mt-4 flex items-center gap-3 px-4 py-2.5 rounded-button text-text-dark hover:bg-base-off-white w-full"
           >
             <span className="text-lg">🚪</span>
-            <span className="font-medium">Logout</span>
+            <span className="font-medium">Abmelden</span>
           </button>
         </div>
       )}
@@ -115,7 +117,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         <aside className="hidden md:flex w-64 bg-white shadow-sm flex-col">
           <div className="p-6 border-b border-gray-200">
             <h1 className="text-2xl font-bold text-primary-blue-text">Hector</h1>
-            <p className="text-sm text-text-light mt-1">Blood Donation</p>
+            <p className="text-sm text-text-light mt-1">Hundeblutspende</p>
           </div>
 
           <div className="p-4 border-b border-gray-200">
@@ -127,7 +129,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 <p className="text-sm font-medium text-text-dark truncate">
                   {user?.email}
                 </p>
-                <p className="text-xs text-text-light capitalize">{roleLabel}</p>
+                <p className="text-xs text-text-light">{roleLabel}</p>
               </div>
             </div>
           </div>
@@ -140,7 +142,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
               className="flex items-center gap-3 px-4 py-2.5 rounded-button text-text-dark hover:bg-base-off-white transition-colors w-full"
             >
               <span className="text-lg">🚪</span>
-              <span className="font-medium">Logout</span>
+              <span className="font-medium">Abmelden</span>
             </button>
           </div>
         </aside>

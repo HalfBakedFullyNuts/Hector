@@ -3,11 +3,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-
 import { render, screen } from '@testing-library/react';
-
 import userEvent from '@testing-library/user-event';
-
 import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
@@ -39,14 +36,14 @@ describe('LoginPage', () => {
   it('renders email/password fields, sign-in button and helper links', () => {
     renderPage();
 
-    expect(screen.getByLabelText('Email')).toBeInTheDocument();
-    expect(screen.getByLabelText('Password')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
+    expect(screen.getByLabelText('E-Mail-Adresse')).toBeInTheDocument();
+    expect(screen.getByLabelText('Passwort')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Anmelden' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Passwort vergessen?' })).toHaveAttribute(
       'href',
       '/forgot-password'
     );
-    expect(screen.getByRole('link', { name: 'Register here' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Hier registrieren' })).toHaveAttribute(
       'href',
       '/register'
     );
@@ -56,12 +53,12 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Sign In' }));
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }));
 
     expect(
-      await screen.findByText('Please enter a valid email address')
+      await screen.findByText('Bitte geben Sie eine gültige E-Mail-Adresse ein')
     ).toBeInTheDocument();
-    expect(await screen.findByText('Password is required')).toBeInTheDocument();
+    expect(await screen.findByText('Bitte geben Sie Ihr Passwort ein')).toBeInTheDocument();
     expect(mocks.login).not.toHaveBeenCalled();
   });
 
@@ -70,9 +67,9 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText('Email'), 'owner@example.com');
-    await user.type(screen.getByLabelText('Password'), 'secret123');
-    await user.click(screen.getByRole('button', { name: 'Sign In' }));
+    await user.type(screen.getByLabelText('E-Mail-Adresse'), 'owner@example.com');
+    await user.type(screen.getByLabelText('Passwort'), 'secret123');
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }));
 
     expect(mocks.login).toHaveBeenCalledWith({
       email: 'owner@example.com',
@@ -80,15 +77,19 @@ describe('LoginPage', () => {
     });
   });
 
-  it('displays the API error message when login fails', async () => {
-    mocks.login.mockRejectedValue(new Error('Invalid credentials'));
+  it('displays the translated API error message when login fails', async () => {
+    mocks.login.mockRejectedValue({
+      response: { data: { detail: 'Invalid email or password' } },
+    });
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText('Email'), 'owner@example.com');
-    await user.type(screen.getByLabelText('Password'), 'wrong-pass');
-    await user.click(screen.getByRole('button', { name: 'Sign In' }));
+    await user.type(screen.getByLabelText('E-Mail-Adresse'), 'owner@example.com');
+    await user.type(screen.getByLabelText('Passwort'), 'wrong-pass');
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }));
 
-    expect(await screen.findByText('Invalid credentials')).toBeInTheDocument();
+    expect(
+      await screen.findByText('E-Mail-Adresse oder Passwort ist ungültig.')
+    ).toBeInTheDocument();
   });
 });

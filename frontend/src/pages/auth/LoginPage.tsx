@@ -11,12 +11,14 @@ import { z } from 'zod';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
+import { AlertBanner } from '../../components/common/AlertBanner';
+import { apiErrorMessage } from '../../utils/apiError';
 import { UserRole } from '../../types/auth';
 
 // Validation schema
 const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
+  email: z.string().email('Bitte geben Sie eine gültige E-Mail-Adresse ein'),
+  password: z.string().min(1, 'Bitte geben Sie Ihr Passwort ein'),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
@@ -60,11 +62,12 @@ export const LoginPage: React.FC = () => {
       await login(data);
       // Navigation happens in useEffect above
     } catch (error) {
-      if (error instanceof Error) {
-        setApiError(error.message);
-      } else {
-        setApiError('Login failed. Please check your credentials and try again.');
-      }
+      setApiError(
+        apiErrorMessage(
+          error,
+          'Die Anmeldung ist fehlgeschlagen. Bitte prüfen Sie Ihre Zugangsdaten und versuchen Sie es erneut.'
+        )
+      );
     }
   };
 
@@ -73,32 +76,32 @@ export const LoginPage: React.FC = () => {
       <div className="card max-w-md w-full">
         <div className="text-center mb-6">
           <h1 className="text-3xl font-bold text-text-dark mb-2">
-            Welcome to Hector
+            Willkommen bei Hector
           </h1>
           <p className="text-text-light">
-            Sign in to access your dashboard
+            Melden Sie sich an, um auf Ihre Übersicht zuzugreifen
           </p>
         </div>
 
         {apiError && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-input text-red-700 text-sm">
+          <AlertBanner variant="error" className="mb-4">
             {apiError}
-          </div>
+          </AlertBanner>
         )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
-            label="Email"
+            label="E-Mail-Adresse"
             type="email"
-            placeholder="your.email@example.com"
+            placeholder="ihre.email@beispiel.de"
             error={errors.email?.message}
             {...register('email')}
           />
 
           <Input
-            label="Password"
+            label="Passwort"
             type="password"
-            placeholder="Enter your password"
+            placeholder="Ihr Passwort eingeben"
             error={errors.password?.message}
             {...register('password')}
           />
@@ -108,23 +111,23 @@ export const LoginPage: React.FC = () => {
               to="/forgot-password"
               className="text-sm text-primary-blue-text hover:text-primary-blue-dark"
             >
-              Forgot password?
+              Passwort vergessen?
             </Link>
           </div>
 
           <Button type="submit" fullWidth disabled={isSubmitting}>
-            {isSubmitting ? 'Signing in...' : 'Sign In'}
+            {isSubmitting ? 'Anmeldung läuft …' : 'Anmelden'}
           </Button>
         </form>
 
         <div className="mt-6 text-center space-y-2">
           <p className="text-text-light">
-            Don't have an account?{' '}
+            Noch kein Konto?{' '}
             <Link
               to="/register"
               className="text-primary-blue-text hover:text-primary-blue-dark font-medium"
             >
-              Register here
+              Hier registrieren
             </Link>
           </p>
           <p>
@@ -132,7 +135,7 @@ export const LoginPage: React.FC = () => {
               to="/"
               className="text-sm text-text-placeholder hover:text-text-light"
             >
-              &larr; Back to home
+              &larr; Zurück zur Startseite
             </Link>
           </p>
         </div>

@@ -1,5 +1,5 @@
 /**
- * ClinicProfilePage tests: onboarding form, approval status and updates
+ * ClinicProfilePage-Tests: Registrierungsformular, Freigabe-Status und Aktualisierungen
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -52,44 +52,44 @@ beforeEach(() => {
 });
 
 describe('ClinicProfilePage', () => {
-  it('shows the registration form when the staff has no clinic yet', async () => {
+  it('zeigt das Registrierungsformular, wenn noch keine Tierklinik existiert', async () => {
     mocked.getMyClinic.mockResolvedValue(null);
     renderPage();
 
     expect(
-      await screen.findByRole('heading', { name: /register your veterinary clinic/i })
+      await screen.findByRole('heading', { name: /tierklinik registrieren/i })
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Clinic name')).toBeInTheDocument();
-    expect(screen.getByLabelText('Latitude')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /use current clinic coordinates/i })).toBeInTheDocument();
-    expect(screen.queryByText(/pending admin approval/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Klinikname')).toBeInTheDocument();
+    expect(screen.getByLabelText('Breitengrad')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /aktuelle klinik-koordinaten verwenden/i })).toBeInTheDocument();
+    expect(screen.queryByText(/freigabe ausstehend/i)).not.toBeInTheDocument();
   });
 
-  it('validates required fields before creating a clinic', async () => {
+  it('prüft Pflichtfelder, bevor eine Tierklinik erstellt wird', async () => {
     mocked.getMyClinic.mockResolvedValue(null);
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: /register clinic/i }));
+    await user.click(await screen.findByRole('button', { name: /tierklinik registrieren/i }));
 
-    expect(await screen.findByText('Clinic name is required')).toBeInTheDocument();
-    expect(screen.getByText('Enter a valid email address')).toBeInTheDocument();
+    expect(await screen.findByText('Bitte geben Sie den Namen Ihrer Tierklinik an.')).toBeInTheDocument();
+    expect(screen.getByText('Bitte geben Sie eine gültige E-Mail-Adresse ein.')).toBeInTheDocument();
     expect(mocked.createClinic).not.toHaveBeenCalled();
   });
 
-  it('creates the clinic and then shows the pending approval banner', async () => {
+  it('erstellt die Tierklinik und zeigt danach den Hinweis zur ausstehenden Freigabe', async () => {
     mocked.getMyClinic.mockResolvedValue(null);
     mocked.createClinic.mockResolvedValue(baseClinic);
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(await screen.findByLabelText('Clinic name'), 'Vet Berlin');
-    await user.type(screen.getByLabelText('Street address'), 'Main St 1');
-    await user.type(screen.getByLabelText('City'), 'Berlin');
-    await user.type(screen.getByLabelText('Postal code'), '10115');
-    await user.type(screen.getByLabelText('Phone'), '+4930123456');
-    await user.type(screen.getByLabelText('Clinic email'), 'vet@berlin.de');
-    await user.click(screen.getByRole('button', { name: /register clinic/i }));
+    await user.type(await screen.findByLabelText('Klinikname'), 'Vet Berlin');
+    await user.type(screen.getByLabelText('Straße & Hausnummer'), 'Main St 1');
+    await user.type(screen.getByLabelText('Stadt'), 'Berlin');
+    await user.type(screen.getByLabelText('Postleitzahl'), '10115');
+    await user.type(screen.getByLabelText('Telefonnummer'), '+4930123456');
+    await user.type(screen.getByLabelText('E-Mail-Adresse'), 'vet@berlin.de');
+    await user.click(screen.getByRole('button', { name: /tierklinik registrieren/i }));
 
     await waitFor(() =>
       expect(mocked.createClinic).toHaveBeenCalledWith({
@@ -103,36 +103,36 @@ describe('ClinicProfilePage', () => {
         longitude: null,
       })
     );
-    expect(await screen.findByText('Pending Admin Approval')).toBeInTheDocument();
+    expect(await screen.findByText('Freigabe ausstehend')).toBeInTheDocument();
   });
 
-  it('requires latitude and longitude together', async () => {
+  it('verlangt Breitengrad und Längengrad gemeinsam', async () => {
     mocked.getMyClinic.mockResolvedValue(baseClinic);
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(await screen.findByLabelText('Latitude'), '52.5');
-    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await user.type(await screen.findByLabelText('Breitengrad'), '52.5');
+    await user.click(screen.getByRole('button', { name: /änderungen speichern/i }));
 
     expect(
-      await screen.findByText(/enter both latitude and longitude, or leave both empty/i)
+      await screen.findByText(/breitengrad und längengrad gemeinsam an/i)
     ).toBeInTheDocument();
     expect(mocked.updateClinic).not.toHaveBeenCalled();
   });
 
-  it('shows a pending banner and updates an existing clinic', async () => {
+  it('zeigt den Freigabe-Hinweis und aktualisiert eine bestehende Tierklinik', async () => {
     mocked.getMyClinic.mockResolvedValue(baseClinic);
     mocked.updateClinic.mockResolvedValue({ ...baseClinic, name: 'Vet Berlin Mitte' });
     const user = userEvent.setup();
     renderPage();
 
-    expect(await screen.findByText('Pending Admin Approval')).toBeInTheDocument();
-    expect(screen.getByText(/you will be able to post requests as soon as your clinic is approved/i)).toBeInTheDocument();
+    expect(await screen.findByText('Freigabe ausstehend')).toBeInTheDocument();
+    expect(screen.getByText(/sobald ihre tierklinik freigegeben ist, können sie anfragen erstellen/i)).toBeInTheDocument();
 
-    const name = screen.getByLabelText('Clinic name');
+    const name = screen.getByLabelText('Klinikname');
     await user.clear(name);
     await user.type(name, 'Vet Berlin Mitte');
-    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await user.click(screen.getByRole('button', { name: /änderungen speichern/i }));
 
     await waitFor(() =>
       expect(mocked.updateClinic).toHaveBeenCalledWith(
@@ -140,22 +140,22 @@ describe('ClinicProfilePage', () => {
         expect.objectContaining({ name: 'Vet Berlin Mitte', city: 'Berlin' })
       )
     );
-    expect(await screen.findByText('Clinic details saved.')).toBeInTheDocument();
+    expect(await screen.findByText('Klinikdaten gespeichert.')).toBeInTheDocument();
   });
 
-  it('shows the approved status for an approved clinic', async () => {
+  it('zeigt den freigegebenen Status für eine freigegebene Tierklinik', async () => {
     mocked.getMyClinic.mockResolvedValue({ ...baseClinic, is_approved: true });
     renderPage();
 
-    expect(await screen.findByText(/approved & active/i)).toBeInTheDocument();
-    expect(screen.queryByText('Pending Admin Approval')).not.toBeInTheDocument();
+    expect(await screen.findByText(/freigegeben & aktiv/i)).toBeInTheDocument();
+    expect(screen.queryByText('Freigabe ausstehend')).not.toBeInTheDocument();
   });
 
-  it('shows a plain error when the clinic cannot be loaded', async () => {
+  it('zeigt eine klare Fehlermeldung, wenn die Tierklinik nicht geladen werden kann', async () => {
     mocked.getMyClinic.mockRejectedValue(new Error('boom'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/could not load your clinic/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/klinikdaten konnten nicht geladen werden/i);
   });
 });

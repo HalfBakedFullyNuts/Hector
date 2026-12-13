@@ -208,16 +208,16 @@ function App() {
               <div className="min-h-screen bg-base-off-white flex items-center justify-center">
                 <div className="card text-center">
                   <h1 className="text-3xl font-bold text-text-dark mb-4">
-                    404 - Page Not Found
+                    404 – Seite nicht gefunden
                   </h1>
                   <p className="text-text-light mb-4">
-                    The page you're looking for doesn't exist.
+                    Die angeforderte Seite existiert leider nicht.
                   </p>
                   <a
                     href="/"
-                    className="text-primary-blue-text hover:text-primary-blue-dark font-medium"
+                    className="btn-primary inline-block"
                   >
-                    Go to Home
+                    Zur Startseite
                   </a>
                 </div>
               </div>

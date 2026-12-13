@@ -1,19 +1,23 @@
 /**
- * Browse Donation Requests (T-906, T-1006, T-1004)
- * Search, blood type, needed-by, urgency, city, distance and sort filters.
- * Every filter lives in the URL; results are paged.
+ * Blutspendeanfragen durchsuchen (T-906, T-1006, T-1004)
+ * Suche, Blutgruppe, benötigt-bis, Dringlichkeit, Stadt, Entfernung und Sortierung.
+ * Jeder Filter lebt in der URL; die Ergebnisse sind seitenweise aufgeteilt.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { DonationRequestCard } from '../../components/common/DonationRequestCard';
+import { AlertBanner } from '../../components/common/AlertBanner';
+import { LoadingState } from '../../components/common/LoadingState';
+import { PaginationBar } from '../../components/common/PaginationBar';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { dogService } from '../../services/dogService';
 import { donationRequestService } from '../../services/donationRequestService';
+import { formatBloodType, getUrgencyMeta } from '../../utils/formatters';
 import type { CompatibleRequest, DonationRequestWithDistance } from '../../types/donationRequest';
 import type { DogProfile } from '../../types/dog';
 import { BloodType } from '../../types/dog';
@@ -26,14 +30,13 @@ type Sort = 'urgency' | 'date' | 'distance';
 
 const BLOOD_TYPES = Object.values(BloodType).filter((bt) => bt !== BloodType.UNKNOWN);
 
-function bloodTypeLabel(bt: string): string {
-  const match = /^DEA_(\d)(?:_(\d))?_(POSITIVE|NEGATIVE)$/.exec(bt);
-  if (!match) return bt.replace(/_/g, ' ');
-  const [, major, minor, sign] = match;
-  return `DEA ${major}${minor ? `.${minor}` : ''} ${sign === 'POSITIVE' ? 'Pos' : 'Neg'}`;
-}
+/** Kurze deutsche Bezeichnung einer Blutgruppe für die Umschalter */
+const bloodTypeShortLabel = (bt: string): string =>
+  formatBloodType(bt, { short: true })
+    .replace(/POSITIVE$/, 'positiv')
+    .replace(/NEGATIVE$/, 'negativ');
 
-/** yyyy-mm-dd (local) to the last moment of that day as an ISO string */
+/** yyyy-mm-dd (lokal) zum letzten Zeitpunkt des Tages als ISO-Zeichenkette */
 function endOfDayIso(dateStr: string): string {
   return new Date(`${dateStr}T23:59:59`).toISOString();
 }
@@ -55,7 +58,7 @@ export const BrowseRequestsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const requestSeq = useRef(0);
 
-  // Filters persisted in URL query params (T-1006)
+  // Filter, in URL-Parametern gespeichert (T-1006)
   const q = searchParams.get('q') ?? '';
   const urgency = searchParams.get('urgency') ?? '';
   const city = searchParams.get('city') ?? '';
@@ -69,7 +72,7 @@ export const BrowseRequestsPage: React.FC = () => {
 
   const selectedBloodTypes = bloodTypeParam ? bloodTypeParam.split(',').filter(Boolean) : [];
 
-  // Coordinates: chosen on this page, else saved on the owner profile
+  // Koordinaten: auf dieser Seite gewählt, sonst im Profil gespeichert
   const lat = latParam ? Number(latParam) : (user?.latitude ?? undefined);
   const lng = lngParam ? Number(lngParam) : (user?.longitude ?? undefined);
   const hasCoords = typeof lat === 'number' && typeof lng === 'number';
@@ -80,7 +83,7 @@ export const BrowseRequestsPage: React.FC = () => {
   const [cityInput, setCityInput] = useState(city);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
 
-  /** Update URL params; any filter change returns to page 1 unless `page` is given */
+  /** URL-Parameter aktualisieren; jede Filteränderung führt zurück zu Seite 1, außer `page` ist angegeben */
   const updateParams = useCallback(
     (changes: Record<string, string>) => {
       setSearchParams(
@@ -99,7 +102,7 @@ export const BrowseRequestsPage: React.FC = () => {
     [setSearchParams]
   );
 
-  // Debounce the text search before it reaches the URL (and the API)
+  // Textsuche verzögern, bevor sie die URL (und die API) erreicht
   useEffect(() => {
     const trimmed = searchInput.trim();
     if (trimmed === q) return;
@@ -107,7 +110,7 @@ export const BrowseRequestsPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchInput, q, updateParams]);
 
-  // Debounce the city filter the same way
+  // Stadtfilter auf dieselbe Weise verzögern
   useEffect(() => {
     const trimmed = cityInput.trim();
     if (trimmed === city) return;
@@ -116,7 +119,7 @@ export const BrowseRequestsPage: React.FC = () => {
   }, [cityInput, city, updateParams]);
 
   const fetchCompatibleIds = useCallback(async (myDogs: DogProfile[]) => {
-    // Mark requests compatible with any of my available dogs (bounded)
+    // Anfragen markieren, die zu einem meiner verfügbaren Hunde passen (begrenzt)
     const ids = new Set<string>();
     for (const dog of myDogs.slice(0, 5)) {
       if (!dog.is_available_for_donation || !dog.is_active) continue;
@@ -125,7 +128,7 @@ export const BrowseRequestsPage: React.FC = () => {
           await donationRequestService.getCompatibleRequests(dog.id);
         compatible.forEach((req) => ids.add(req.id));
       } catch {
-        // Eligibility errors (e.g., recently donated) simply skip this dog
+        // Eignungsfehler (z. B. kürzlich gespendet) überspringen diesen Hund einfach
       }
     }
     setCompatibleIds(ids);
@@ -152,8 +155,8 @@ export const BrowseRequestsPage: React.FC = () => {
       });
       if (seq === requestSeq.current) setRequests(results);
     } catch (err) {
-      console.error('Error loading requests:', err);
-      if (seq === requestSeq.current) setError('Failed to load donation requests.');
+      console.error('Fehler beim Laden der Anfragen:', err);
+      if (seq === requestSeq.current) setError('Die Blutspendeanfragen konnten nicht geladen werden. Bitte versuchen Sie es erneut.');
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
@@ -192,7 +195,7 @@ export const BrowseRequestsPage: React.FC = () => {
 
   const handleUseMyLocation = () => {
     if (!navigator.geolocation) {
-      setLocationMessage('Your browser does not support location lookup. Set your location on your profile instead.');
+      setLocationMessage('Ihr Browser unterstützt die Standortermittlung nicht. Hinterlegen Sie Ihren Standort stattdessen in Ihrem Profil.');
       return;
     }
     setLocationMessage(null);
@@ -207,14 +210,14 @@ export const BrowseRequestsPage: React.FC = () => {
       (err) => {
         setLocationMessage(
           err.code === 1
-            ? 'Location permission was denied. Allow location access in your browser, or set your location on your profile.'
-            : 'Your location is unavailable right now. Please try again or set your location on your profile.'
+            ? 'Der Zugriff auf Ihren Standort wurde abgelehnt. Bitte erlauben Sie den Standortzugriff in Ihrem Browser oder hinterlegen Sie Ihren Standort in Ihrem Profil.'
+            : 'Ihr Standort ist derzeit nicht verfügbar. Bitte versuchen Sie es erneut oder hinterlegen Sie Ihren Standort in Ihrem Profil.'
         );
       }
     );
   };
 
-  /** Keep the distance filter inside the backend range (1-2000 km) */
+  /** Entfernungsfilter im Backend-Bereich halten (1–2000 km) */
   const handleMaxKmChange = (value: string) => {
     if (value === '') {
       updateParams({ max_distance_km: '' });
@@ -232,33 +235,33 @@ export const BrowseRequestsPage: React.FC = () => {
     <DashboardLayout>
       <div className="p-4 md:p-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-text-dark mb-2">Browse Blood Requests</h1>
+          <h1 className="text-3xl font-bold text-text-dark mb-2">Blutspendeanfragen durchsuchen</h1>
           <p className="text-text-light">
             {hasCoords
-              ? 'Distances use your saved or chosen location.'
-              : 'Set your location to sort by distance.'}
+              ? 'Die Entfernungen basieren auf Ihrem gespeicherten oder gewählten Standort.'
+              : 'Hinterlegen Sie Ihren Standort, um nach Entfernung zu sortieren.'}
           </p>
         </div>
 
-        {/* Filters */}
+        {/* Filter */}
         <form
           role="search"
-          aria-label="Filter blood requests"
+          aria-label="Anfragen filtern"
           onSubmit={(e) => e.preventDefault()}
           className="card mb-6 space-y-4"
         >
           <Input
             id="request-search"
-            label="Search"
+            label="Suche"
             type="search"
-            placeholder="Clinic name, city or patient info"
+            placeholder="Klinikname, Stadt oder Patienteninfo"
             maxLength={200}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
 
           <fieldset>
-            <legend className="block text-sm font-medium text-text-dark mb-1.5">Blood type</legend>
+            <legend className="block text-sm font-medium text-text-dark mb-1.5">Blutgruppe</legend>
             <div className="flex flex-wrap gap-2">
               {BLOOD_TYPES.map((bt) => {
                 const active = selectedBloodTypes.includes(bt);
@@ -275,7 +278,7 @@ export const BrowseRequestsPage: React.FC = () => {
                     }`}
                   >
                     {active && <span aria-hidden="true">✓ </span>}
-                    {bloodTypeLabel(bt)}
+                    {bloodTypeShortLabel(bt)}
                   </button>
                 );
               })}
@@ -285,27 +288,27 @@ export const BrowseRequestsPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
             <Select
               id="filter-urgency"
-              label="Urgency"
+              label="Dringlichkeit"
               options={[
-                { value: '', label: 'All' },
-                { value: RequestUrgency.CRITICAL, label: 'Critical' },
-                { value: RequestUrgency.URGENT, label: 'Urgent' },
-                { value: RequestUrgency.ROUTINE, label: 'Routine' },
+                { value: '', label: 'Alle' },
+                { value: RequestUrgency.CRITICAL, label: getUrgencyMeta(RequestUrgency.CRITICAL).label },
+                { value: RequestUrgency.URGENT, label: getUrgencyMeta(RequestUrgency.URGENT).label },
+                { value: RequestUrgency.ROUTINE, label: getUrgencyMeta(RequestUrgency.ROUTINE).label },
               ]}
               value={urgency}
               onChange={(e) => updateParams({ urgency: e.target.value })}
             />
             <Input
               id="filter-city"
-              label="Clinic city"
-              placeholder="e.g., Berlin"
+              label="Stadt der Klinik"
+              placeholder="z. B. Berlin"
               value={cityInput}
               maxLength={100}
               onChange={(e) => setCityInput(e.target.value)}
             />
             <Input
               id="filter-needed-before"
-              label="Needed by (on or before)"
+              label="Benötigt bis"
               type="date"
               min={todayStr()}
               value={neededBefore}
@@ -313,13 +316,13 @@ export const BrowseRequestsPage: React.FC = () => {
             />
             <Select
               id="filter-sort"
-              label="Sort by"
+              label="Sortierung"
               options={[
-                { value: 'urgency', label: 'Most urgent' },
-                { value: 'date', label: 'Soonest needed' },
+                { value: 'urgency', label: 'Dringendste zuerst' },
+                { value: 'date', label: 'Frühestes Datum' },
                 {
                   value: 'distance',
-                  label: hasCoords ? 'Nearest first' : 'Nearest first (set location first)',
+                  label: hasCoords ? 'Nächste zuerst' : 'Nächste zuerst (zuerst Standort festlegen)',
                   disabled: !hasCoords,
                 },
               ]}
@@ -328,7 +331,7 @@ export const BrowseRequestsPage: React.FC = () => {
             />
             <div>
               <label htmlFor="filter-distance" className="block text-sm font-medium text-text-dark mb-1.5">
-                Within (km)
+                Umkreis (km)
               </label>
               <input
                 id="filter-distance"
@@ -343,14 +346,14 @@ export const BrowseRequestsPage: React.FC = () => {
               />
               {!hasCoords && (
                 <p id="filter-distance-help" className="mt-1 text-xs text-text-light">
-                  Requires your location.
+                  Erfordert Ihren Standort.
                 </p>
               )}
             </div>
             <div className="sm:col-span-2 lg:col-span-1">
-              <p className="block text-sm font-medium text-text-dark mb-1.5">My location</p>
+              <p className="block text-sm font-medium text-text-dark mb-1.5">Mein Standort</p>
               <Button type="button" variant="secondary" className="min-h-[44px]" onClick={handleUseMyLocation} fullWidth>
-                📍 {latParam && lngParam ? 'Location set ✓' : 'Use my location'}
+                📍 {latParam && lngParam ? 'Standort festgelegt ✓' : 'Standort verwenden'}
               </Button>
               {locationMessage && (
                 <p id="location-status" role="status" className="mt-2 text-sm text-amber-800">
@@ -361,40 +364,33 @@ export const BrowseRequestsPage: React.FC = () => {
           </div>
         </form>
 
-        {/* Clear filters */}
+        {/* Filter zurücksetzen */}
         {hasFilters && (
           <button
             type="button"
             onClick={clearFilters}
             className="text-primary-blue-dark underline text-sm font-medium mb-6 min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
           >
-            ✕ Clear all filters
+            ✕ Alle Filter zurücksetzen
           </button>
         )}
 
-        {/* Error */}
+        {/* Fehler */}
         {error && (
-          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
-            <span aria-hidden="true">⚠️ </span>
+          <AlertBanner variant="error" className="mb-6">
             {error}
-          </div>
+          </AlertBanner>
         )}
 
-        {/* Results */}
+        {/* Ergebnisse */}
         {loading ? (
-          <div className="flex items-center justify-center py-20" role="status">
-            <div
-              className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent"
-              aria-hidden="true"
-            ></div>
-            <p className="ml-4 text-text-light">Loading requests...</p>
-          </div>
+          <LoadingState label="Anfragen werden geladen…" />
         ) : requests.length === 0 ? (
           <div className="card text-center py-12">
             <span className="text-6xl mb-4 block" aria-hidden="true">🔍</span>
-            <h2 className="text-xl font-semibold text-text-dark mb-2">No matching requests</h2>
+            <h2 className="text-xl font-semibold text-text-dark mb-2">Keine passenden Anfragen</h2>
             <p className="text-text-light">
-              {hasPrevPage ? 'There are no more requests on this page.' : 'Try adjusting or clearing your filters.'}
+              {hasPrevPage ? 'Auf dieser Seite gibt es keine weiteren Anfragen.' : 'Passen Sie Ihre Filter an oder setzen Sie sie zurück.'}
             </p>
           </div>
         ) : (
@@ -403,7 +399,7 @@ export const BrowseRequestsPage: React.FC = () => {
               <div key={request.id} className="relative">
                 {compatibleIds.has(request.id) && (
                   <span className="absolute -top-2 right-0 z-10 px-3 py-1 rounded-full text-xs font-bold bg-green-700 text-white shadow">
-                    ✓ Compatible with my dog
+                    ✓ Passend für Ihren Hund
                   </span>
                 )}
                 <DonationRequestCard
@@ -416,29 +412,15 @@ export const BrowseRequestsPage: React.FC = () => {
           </div>
         )}
 
-        {/* Pagination */}
+        {/* Seitennavigation */}
         {!loading && (hasPrevPage || hasNextPage) && (
-          <nav aria-label="Pagination" className="mt-8 flex items-center justify-between gap-4">
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-[44px]"
-              disabled={!hasPrevPage}
-              onClick={() => updateParams({ page: page > 2 ? String(page - 1) : '' })}
-            >
-              ← Previous
-            </Button>
-            <span className="text-sm text-text-light" aria-live="polite">Page {page}</span>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-[44px]"
-              disabled={!hasNextPage}
-              onClick={() => updateParams({ page: String(page + 1) })}
-            >
-              Next →
-            </Button>
-          </nav>
+          <PaginationBar
+            page={page}
+            hasPrevious={hasPrevPage}
+            hasNext={hasNextPage}
+            onPrevious={() => updateParams({ page: page > 2 ? String(page - 1) : '' })}
+            onNext={() => updateParams({ page: String(page + 1) })}
+          />
         )}
       </div>
     </DashboardLayout>

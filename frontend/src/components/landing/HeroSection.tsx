@@ -13,25 +13,25 @@ export const HeroSection: React.FC = () => {
         {/* Text Content */}
         <div className="flex-1 text-center lg:text-left">
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-text-dark mb-6">
-            Save a Dog's Life Today
+            Retten Sie heute ein Hundeleben
           </h1>
           <p className="text-xl md:text-2xl text-text-light mb-8 max-w-2xl">
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod
-            tempor incididunt ut labore et dolore magna aliqua. Connect your healthy
-            dog with those in need of blood donations.
+            Hector verbindet gesunde Spenderhunde schnell und zuverlässig mit
+            Tierkliniken, die dringend Blut für einen Patienten benötigen. Gemeinsam
+            können wir im Notfall Leben retten.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
             <Link
               to="/register"
-              className="px-8 py-4 bg-primary-blue hover:bg-primary-blue-hover text-text-dark font-semibold rounded-button text-lg transition-colors"
+              className="btn-primary px-8 py-4 text-lg"
             >
-              Register Your Dog
+              Als Spender oder Klinik registrieren
             </Link>
             <Link
               to="/login"
-              className="px-8 py-4 bg-white hover:bg-gray-50 text-text-dark font-semibold rounded-button text-lg border border-border transition-colors"
+              className="btn-secondary px-8 py-4 text-lg"
             >
-              Sign In
+              Anmelden
             </Link>
           </div>
         </div>
@@ -41,7 +41,7 @@ export const HeroSection: React.FC = () => {
           <div className="w-80 h-80 md:w-96 md:h-[28rem] overflow-hidden rounded-card shadow-xl">
             <img
               src={heroImage}
-              alt="A beautiful black Labrador resting on a log in nature"
+              alt="Ein schwarzer Labrador liegt entspannt auf einem Baumstamm in der Natur"
               className="w-full h-full object-cover object-center"
             />
           </div>

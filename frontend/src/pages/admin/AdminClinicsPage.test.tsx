@@ -1,5 +1,5 @@
 /**
- * AdminClinicsPage tests: verification details, accessible reject modal (T-909)
+ * AdminClinicsPage-Tests: Verifizierungsdetails, barrierefreier Ablehnungs-Dialog (T-909)
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 
 describe('AdminClinicsPage', () => {
-  it('shows phone, postal code and GPS status so admins can verify clinics', async () => {
+  it('zeigt Telefon, Postleitzahl und GPS-Status, damit Admins Kliniken prüfen können', async () => {
     mocks.listAllClinics.mockResolvedValue([
       makeClinic(),
       makeClinic({
@@ -87,62 +87,62 @@ describe('AdminClinicsPage', () => {
     expect(await screen.findByText('Vet Berlin')).toBeInTheDocument();
     expect(screen.getByText(/\+49 30 555 111/)).toBeInTheDocument();
     expect(screen.getByText(/10115/)).toBeInTheDocument();
-    expect(screen.getByText('GPS set')).toBeInTheDocument();
+    expect(screen.getByText('GPS hinterlegt')).toBeInTheDocument();
     expect(screen.getByText('Tierklinik Hamburg')).toBeInTheDocument();
     expect(screen.getByText(/20095/)).toBeInTheDocument();
-    expect(screen.getByText('No GPS')).toBeInTheDocument();
-    // Status badges pair icon + text
-    expect(screen.getByText('Pending')).toBeInTheDocument();
-    expect(screen.getByText('Approved')).toBeInTheDocument();
+    expect(screen.getByText('Kein GPS')).toBeInTheDocument();
+    // Status-Badges kombinieren Icon + Text
+    expect(screen.getByText('Ausstehend')).toBeInTheDocument();
+    expect(screen.getByText('Freigegeben')).toBeInTheDocument();
   });
 
-  it('approves a pending clinic via adminService.approveClinic', async () => {
+  it('gibt eine ausstehende Klinik über adminService.approveClinic frei', async () => {
     mocks.listAllClinics.mockResolvedValue([makeClinic()]);
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    await user.click(await screen.findByRole('button', { name: 'Freigeben' }));
 
     expect(mocks.approveClinic).toHaveBeenCalledWith('c1');
   });
 
-  it('requires a non-empty rejection reason with an inline validation message', async () => {
+  it('erfordert einen nicht leeren Ablehnungsgrund mit Inline-Validierungsmeldung', async () => {
     mocks.listAllClinics.mockResolvedValue([makeClinic()]);
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Reject' }));
+    await user.click(await screen.findByRole('button', { name: 'Ablehnen' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
 
-    await user.click(within(dialog).getByRole('button', { name: 'Confirm Reject' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Ablehnung bestätigen' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Please provide a rejection reason.'
+      'Bitte geben Sie einen Ablehnungsgrund an.'
     );
     expect(mocks.rejectClinic).not.toHaveBeenCalled();
 
-    await user.type(within(dialog).getByLabelText('Rejection reason'), 'Cannot verify license');
-    await user.click(within(dialog).getByRole('button', { name: 'Confirm Reject' }));
+    await user.type(within(dialog).getByLabelText('Ablehnungsgrund'), 'Zulassung nicht prüfbar');
+    await user.click(within(dialog).getByRole('button', { name: 'Ablehnung bestätigen' }));
 
-    expect(mocks.rejectClinic).toHaveBeenCalledWith('c1', 'Cannot verify license');
+    expect(mocks.rejectClinic).toHaveBeenCalledWith('c1', 'Zulassung nicht prüfbar');
   });
 
-  it('closes the reject modal with the Escape key', async () => {
+  it('schließt den Ablehnungs-Dialog mit der Escape-Taste', async () => {
     mocks.listAllClinics.mockResolvedValue([makeClinic()]);
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Reject' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Ablehnen' }));
+    const dialog = await screen.findByRole('dialog');
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('shows an error state when loading fails', async () => {
+  it('zeigt einen Fehlerzustand, wenn das Laden fehlschlägt', async () => {
     mocks.listAllClinics.mockRejectedValue(new Error('network down'));
     renderPage();
 
-    expect(await screen.findByText('Failed to load clinics.')).toBeInTheDocument();
+    expect(await screen.findByText('Die Kliniken konnten nicht geladen werden.')).toBeInTheDocument();
   });
 });
