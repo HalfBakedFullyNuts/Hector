@@ -15,7 +15,7 @@ import { Button } from '../../components/common/Button';
 import { adminService } from '../../services/adminService';
 
 import { apiErrorMessage } from '../../utils/apiError';
-import { formatDateTimeDe, getAuditActionMeta } from '../../utils/formatters';
+import { formatDateTimeDe, formatUserRole, getAuditActionMeta } from '../../utils/formatters';
 
 import type { AuditLogEntry } from '../../types/admin';
 
@@ -27,16 +27,34 @@ const DETAIL_KEY_LABELS_DE: Record<string, string> = {
   reason: 'Grund',
   rejection_reason: 'Ablehnungsgrund',
   approval_notes: 'Freigabe-Notiz',
+  notes: 'Notizen',
   note: 'Notiz',
   email: 'E-Mail',
   user_id: 'Benutzer-ID',
   clinic_id: 'Klinik-ID',
   role: 'Rolle',
-  is_active: 'Aktiv',
+  is_active: 'Status',
+  new_state: 'Neuer Status',
 };
 
 function detailKeyDe(key: string): string {
   return DETAIL_KEY_LABELS_DE[key] ?? key.replace(/_/g, ' ');
+}
+
+function formatDetailValue(key: string, value: unknown): string {
+  if (typeof value === 'boolean') {
+    if (key === 'new_state' || key === 'is_active') {
+      return value ? 'Aktiv' : 'Deaktiviert';
+    }
+    return value ? 'Ja' : 'Nein';
+  }
+  if (key === 'role' && typeof value === 'string') {
+    return formatUserRole(value);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return JSON.stringify(value);
+  }
+  return String(value ?? '—');
 }
 
 /** Kompakte, lesbare Zusammenfassung des strukturierten Detail-Payloads */
@@ -44,8 +62,7 @@ function summarizeDetails(details: Record<string, unknown> | null): string {
   if (!details || Object.keys(details).length === 0) return '—';
   const keys = Object.keys(details);
   const shown = keys.slice(0, 4).map((key) => {
-    const value = details[key];
-    const rendered = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    const rendered = formatDetailValue(key, details[key]);
     return `${detailKeyDe(key)}: ${rendered}`;
   });
   const hidden = keys.length - shown.length;
@@ -183,7 +200,7 @@ export const AdminAuditLogPage: React.FC = () => {
 
         {error && (
           <AlertBanner variant="error" className="mb-6">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <span>{error}</span>
               <Button variant="secondary" onClick={() => void load()}>
                 Erneut versuchen

@@ -61,15 +61,18 @@ async def expire_overdue_requests(db: AsyncSession) -> int:
             "Mit freundlichen Grüßen\n"
             "Ihr Hector-Team"
         )
-        await send_email(
-            db=db,
-            recipient=clinic.email,
-            subject=subject,
-            body_text=body,
-            template="request_expired",
-            related_type="clinic",
-            related_id=clinic.id,
-        )
+        try:
+            await send_email(
+                db=db,
+                recipient=clinic.email,
+                subject=subject,
+                body_text=body,
+                template="request_expired",
+                related_type="clinic",
+                related_id=clinic.id,
+            )
+        except Exception:  # noqa: BLE001 - one failed notification must not skip other clinics
+            LOG.exception("Failed to send expiry email to clinic %s", clinic.id)
 
     LOG.info("Expired %d overdue donation requests", len(overdue))
     return len(overdue)

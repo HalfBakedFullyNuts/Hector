@@ -30,6 +30,17 @@ describe('apiErrorMessage', () => {
     );
   });
 
+  it('does not confuse photo "image" errors with dog eligibility "age" errors', () => {
+    const err = { response: { data: { detail: 'Only JPEG or PNG images are allowed' } } };
+    expect(apiErrorMessage(err, 'Fallback')).toBe(
+      'Es sind nur JPEG- oder PNG-Bilder erlaubt.'
+    );
+    const sizeErr = { response: { data: { detail: 'Image must be at most 2000x2000' } } };
+    expect(apiErrorMessage(sizeErr, 'Fallback')).toBe(
+      'Das Bild darf höchstens 2000×2000 Pixel groß sein.'
+    );
+  });
+
   it('returns the fallback when detail is missing or empty', () => {
     expect(apiErrorMessage(new Error('network'), 'Fehler beim Laden.')).toBe(
       'Fehler beim Laden.'

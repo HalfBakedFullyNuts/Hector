@@ -55,7 +55,7 @@ export const ClinicDashboard: React.FC = () => {
       }
     } catch (err) {
       console.error('Fehler beim Laden des Klinik-Dashboards:', err);
-      setError('Ihr Dashboard konnte nicht geladen werden. Bitte versuchen Sie es erneut.');
+      setError('Ihre Übersicht konnte nicht geladen werden. Bitte versuchen Sie es erneut.');
     } finally {
       setLoading(false);
     }

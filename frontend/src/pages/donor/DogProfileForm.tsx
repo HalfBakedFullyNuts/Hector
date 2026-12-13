@@ -398,11 +398,15 @@ export const DogProfileForm: React.FC = () => {
 
             <div className="flex flex-col sm:flex-row items-center gap-6">
               <div className="w-32 h-32 bg-base-off-white rounded-input flex items-center justify-center overflow-hidden shrink-0">
-                {photoPreview ?? (existingPhotoUrl ? (
-                  <img src={existingPhotoUrl} alt="Foto Ihres Hundes" className="w-full h-full object-cover" />
+                {photoPreview || existingPhotoUrl ? (
+                  <img
+                    src={photoPreview ?? existingPhotoUrl ?? ''}
+                    alt="Foto Ihres Hundes"
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
-                  <span className="text-5xl">📷</span>
-                ))}
+                  <span aria-hidden="true" className="text-5xl">📷</span>
+                )}
               </div>
 
               <div className="flex-1 w-full">
@@ -443,10 +447,15 @@ export const DogProfileForm: React.FC = () => {
                     Möchten Sie dieses Hundeprofil wirklich löschen? Dieser Schritt kann nicht rückgängig gemacht werden.
                   </p>
                   <div className="flex flex-col sm:flex-row gap-3">
-                    <Button onClick={() => void handleDelete()} disabled={deleting}>
+                    <Button type="button" onClick={() => void handleDelete()} disabled={deleting}>
                       {deleting ? 'Wird gelöscht…' : 'Ja, löschen'}
                     </Button>
-                    <Button variant="secondary" onClick={() => setShowDeleteConfirm(false)} disabled={deleting}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setShowDeleteConfirm(false)}
+                      disabled={deleting}
+                    >
                       Abbrechen
                     </Button>
                   </div>

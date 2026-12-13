@@ -14,7 +14,7 @@ import { Button } from '../../components/common/Button';
 import { adminService } from '../../services/adminService';
 
 import { apiErrorMessage } from '../../utils/apiError';
-import { formatStatKeyDe } from '../../utils/formatters';
+import { formatDateDe, formatStatKeyDe } from '../../utils/formatters';
 
 import type { PlatformStatistics } from '../../types/admin';
 
@@ -189,7 +189,7 @@ export const AdminStatsDashboard: React.FC = () => {
   const rangeDescription =
     activePreset === 'all'
       ? 'Gesamter Zeitraum wird angezeigt'
-      : `Von ${startDate || '…'} bis ${endDate || '…'}`;
+      : `Von ${startDate ? formatDateDe(`${startDate}T00:00:00`) : '…'} bis ${endDate ? formatDateDe(`${endDate}T00:00:00`) : '…'}`;
 
   return (
     <DashboardLayout>
@@ -201,7 +201,7 @@ export const AdminStatsDashboard: React.FC = () => {
 
         {/* Datumsbereichs-Filter */}
         <section className="card mb-8" aria-label="Datumsbereich-Filter">
-          <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Zeitraum-Presets">
+          <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Voreingestellte Zeiträume">
             {PRESETS.map((preset) => (
               <button
                 key={preset.id}

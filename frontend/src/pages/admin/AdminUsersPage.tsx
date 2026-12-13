@@ -266,7 +266,7 @@ export const AdminUsersPage: React.FC = () => {
       <div className="p-4 md:p-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-dark mb-2">Benutzerverwaltung</h1>
-          <p className="text-text-light">Platformkonten verwalten.</p>
+          <p className="text-text-light">Plattformkonten verwalten.</p>
         </div>
 
         {/* Filter */}
@@ -404,7 +404,7 @@ export const AdminUsersPage: React.FC = () => {
           title={deleteTarget ? `„${deleteTarget.email}“ löschen?` : ''}
         >
           <p className="text-sm text-text-light mb-4">
-            Das Konto und seine Hundeprofile werden deaktiviert (Soft-Delete). Historische Daten
+            Das Konto und seine Hundeprofile werden dauerhaft deaktiviert. Historische Daten
             bleiben erhalten. Ein Grund ist optional.
           </p>
           <div className="mb-4">

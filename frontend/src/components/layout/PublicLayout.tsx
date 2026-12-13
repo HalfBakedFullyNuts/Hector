@@ -23,7 +23,7 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({
             {/* Logo / Brand: blood drop with paw emblem in brand colors */}
             <Link
               to="/"
-              aria-label="Startseite"
+              aria-label="Hector – Startseite"
               className="flex items-center gap-2 rounded-button focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-blue"
             >
               <svg viewBox="0 0 40 40" className="w-10 h-10" aria-hidden="true" focusable="false">

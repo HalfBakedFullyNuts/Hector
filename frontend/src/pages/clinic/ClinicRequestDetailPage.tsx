@@ -138,7 +138,7 @@ export const ClinicRequestDetailPage: React.FC = () => {
           </p>
         )}
       </div>
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-2">
         <a
           href={`mailto:${ownerEmail(response)}?subject=${encodeURIComponent('Blutspende für Ihre Zusage')}`}
           className="text-primary-blue-text hover:text-primary-blue-dark text-sm font-medium"

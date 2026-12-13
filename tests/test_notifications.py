@@ -356,6 +356,6 @@ async def test_accepted_response_notifies_clinic(
     )
     assert len(clinic_emails) == 1
     assert clinic_emails[0].template == "response_received"
-    assert clinic_emails[0].subject == "Neue Spendezusage für Ihre Blutanfrage"
+    assert clinic_emails[0].subject == "Neue Spendezusage für Ihre Blutspendeanfrage"
     assert "RespDog" in clinic_emails[0].body_text
     assert "Mischling" in clinic_emails[0].body_text

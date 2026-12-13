@@ -31,6 +31,7 @@ async def emails_sent_today(db: AsyncSession, recipient: str) -> int:
     stmt = (
         select(func.count(EmailLog.id))
         .where(EmailLog.recipient == recipient)
+        .where(EmailLog.status != "failed")
         .where(EmailLog.created_at >= since)
     )
     return int((await db.execute(stmt)).scalar() or 0)
@@ -148,7 +149,7 @@ async def notify_clinic_of_response(
     await send_email(
         db=db,
         recipient=clinic.email,
-        subject="Neue Spendezusage für Ihre Blutanfrage",
+        subject="Neue Spendezusage für Ihre Blutspendeanfrage",
         body_text=body,
         template="response_received",
         related_type="donation_response",

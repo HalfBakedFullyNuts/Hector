@@ -21,9 +21,13 @@ const BLOOD_TYPE_LABELS: Record<string, string> = {
   [BloodType.DEA_1_2_POSITIVE]: 'DEA 1.2 positiv',
   [BloodType.DEA_1_2_NEGATIVE]: 'DEA 1.2 negativ',
   [BloodType.DEA_3_POSITIVE]: 'DEA 3 positiv',
+  [BloodType.DEA_3_NEGATIVE]: 'DEA 3 negativ',
   [BloodType.DEA_4_POSITIVE]: 'DEA 4 positiv',
+  [BloodType.DEA_4_NEGATIVE]: 'DEA 4 negativ',
   [BloodType.DEA_5_POSITIVE]: 'DEA 5 positiv',
+  [BloodType.DEA_5_NEGATIVE]: 'DEA 5 negativ',
   [BloodType.DEA_7_POSITIVE]: 'DEA 7 positiv',
+  [BloodType.DEA_7_NEGATIVE]: 'DEA 7 negativ',
   [BloodType.UNKNOWN]: 'Unbekannt',
 };
 
