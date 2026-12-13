@@ -8,6 +8,8 @@ import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { PublicLayout } from './components/layout/PublicLayout';
 import { LandingPage } from './pages/public/LandingPage';
+import { ImpressumPage } from './pages/public/ImpressumPage';
+import { DatenschutzPage } from './pages/public/DatenschutzPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
@@ -39,6 +41,22 @@ function App() {
             element={
               <PublicLayout>
                 <LandingPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/impressum"
+            element={
+              <PublicLayout>
+                <ImpressumPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/datenschutz"
+            element={
+              <PublicLayout>
+                <DatenschutzPage />
               </PublicLayout>
             }
           />

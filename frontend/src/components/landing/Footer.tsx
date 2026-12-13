@@ -76,6 +76,17 @@ export const Footer: React.FC = () => {
 
         {/* Bottom bar */}
         <div className="border-t border-gray-700 pt-8 text-center text-gray-400">
+          <nav
+            aria-label="Rechtliches"
+            className="flex flex-wrap items-center justify-center gap-6 text-sm mb-4"
+          >
+            <Link to="/impressum" className="text-gray-300 hover:text-white transition-colors">
+              Impressum
+            </Link>
+            <Link to="/datenschutz" className="text-gray-300 hover:text-white transition-colors">
+              Datenschutz
+            </Link>
+          </nav>
           <p className="max-w-3xl mx-auto text-sm mb-4">
             Hector vermittelt Kontakte zwischen Hundehalter:innen und Tierkliniken zur
             Koordination von Blutspenden. Sämtliche medizinischen Voruntersuchungen
