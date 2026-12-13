@@ -63,9 +63,12 @@ async def test_forgot_password_creates_token_and_email(
         .all()
     )
     assert len(emails) == 1
+    assert emails[0].subject == "Hector – Passwort zurücksetzen"
+    assert "1 Stunde" in emails[0].body_text
 
     raw_token = response.json().get("dev_token")
     assert raw_token, "log-mode exposes the token for testing convenience"
+    assert raw_token in emails[0].body_text
 
     assert hashlib.sha256(raw_token.encode()).hexdigest() == tokens[0].token_hash
 

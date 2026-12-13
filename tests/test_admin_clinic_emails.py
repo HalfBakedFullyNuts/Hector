@@ -45,8 +45,9 @@ async def test_approve_emails_clinic_and_staff_once(
     for email in emails:
         assert email.template == "clinic_approved"
         assert email.related_type == "clinic" and email.related_id == clinic.id
-        assert "Mail Vet" in email.subject
+        assert email.subject == "Ihre Tierklinik wurde freigegeben: Mail Vet"
         assert "Licence checked" in email.body_text
+        assert "freigegeben" in email.body_text
 
 
 async def test_reject_emails_include_reason(
@@ -66,7 +67,9 @@ async def test_reject_emails_include_reason(
     assert len(emails) == 2
     for email in emails:
         assert email.template == "clinic_rejected"
+        assert email.subject == "Aktualisierung zu Ihrer Klinik-Registrierung: Mail Vet"
         assert "Could not verify licence" in email.body_text
+        assert "Begründung" in email.body_text
 
 
 async def test_email_failure_does_not_block_approval(
@@ -78,7 +81,7 @@ async def test_email_failure_does_not_block_approval(
     async def _boom(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("smtp down")
 
-    monkeypatch.setattr("hector.routers.admin.send_email", _boom)
+    monkeypatch.setattr("hector.services.admin_helpers.send_email", _boom)
 
     response = await async_client.post(
         f"/admin/clinics/{clinic.id}/approve", json={}, headers=headers

@@ -41,14 +41,30 @@ async def expire_overdue_requests(db: AsyncSession) -> int:
     for clinic_id, count in notified_clinics.items():
         clinic = await db.scalar(select(Clinic).where(Clinic.id == clinic_id))
         assert clinic is not None, "expired request must reference a clinic"
+        if count == 1:
+            subject = "1 Blutspendeanfrage ist abgelaufen"
+            lead = (
+                "1 Ihrer Blutspendeanfragen hat das gewünschte Enddatum überschritten "
+                "und wurde automatisch als abgelaufen markiert."
+            )
+        else:
+            subject = f"{count} Blutspendeanfragen sind abgelaufen"
+            lead = (
+                f"{count} Ihrer Blutspendeanfragen haben das gewünschte Enddatum überschritten "
+                "und wurden automatisch als abgelaufen markiert."
+            )
         body = (
-            f"{count} of your blood donation request(s) passed their needed-by date "
-            "and have been marked EXPIRED.\nCreate a new request if blood is still needed."
+            "Guten Tag,\n\n"
+            f"{lead}\n\n"
+            "Falls weiterhin Blut benötigt wird, erstellen Sie bitte eine neue Anfrage "
+            "in Hector.\n\n"
+            "Mit freundlichen Grüßen\n"
+            "Ihr Hector-Team"
         )
         await send_email(
             db=db,
             recipient=clinic.email,
-            subject=f"{count} donation request(s) expired",
+            subject=subject,
             body_text=body,
             template="request_expired",
             related_type="clinic",

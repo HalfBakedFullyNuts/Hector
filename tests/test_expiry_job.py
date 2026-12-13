@@ -86,7 +86,31 @@ async def test_sweep_notifies_affected_clinics(db_session: AsyncSession) -> None
         .all()
     )
     assert len(emails) == 1
-    assert "expired" in emails[0].subject.lower()
+    assert emails[0].subject == "1 Blutspendeanfrage ist abgelaufen"
+    assert "abgelaufen" in emails[0].body_text
+
+
+async def test_sweep_notifies_plural_subject_for_multiple_expired(db_session: AsyncSession) -> None:
+    """Multiple overdue requests for one clinic use the plural German subject."""
+    clinic = await _seed_clinic(db_session, "expplural")
+    db_session.add_all(
+        [
+            _request(clinic, datetime.now(UTC) - timedelta(days=1)),
+            _request(clinic, datetime.now(UTC) - timedelta(days=2)),
+        ]
+    )
+    await db_session.commit()
+
+    flipped = await expire_overdue_requests(db_session)
+
+    assert flipped == 2
+    emails = (
+        (await db_session.execute(select(EmailLog).where(EmailLog.recipient == clinic.email)))
+        .scalars()
+        .all()
+    )
+    assert len(emails) == 1
+    assert emails[0].subject == "2 Blutspendeanfragen sind abgelaufen"
 
 
 async def test_sweep_is_idempotent(db_session: AsyncSession) -> None:

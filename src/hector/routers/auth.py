@@ -485,8 +485,18 @@ async def forgot_password(
     await send_email(
         db=db,
         recipient=user.email,
-        subject="Reset your Hector password",
-        body_text=(f"Use this one-time token within 1 hour to reset your password:\n\n{raw_token}"),
+        subject="Hector – Passwort zurücksetzen",
+        body_text=(
+            "Guten Tag,\n\n"
+            "Sie haben das Zurücksetzen Ihres Passworts bei Hector angefordert.\n"
+            "Bitte verwenden Sie den folgenden Einmal-Code innerhalb von 1 Stunde, "
+            "um ein neues Passwort festzulegen:\n\n"
+            f"{raw_token}\n\n"
+            "Falls Sie diese Anfrage nicht gestellt haben, können Sie diese E-Mail "
+            "einfach ignorieren.\n\n"
+            "Mit freundlichen Grüßen\n"
+            "Ihr Hector-Team"
+        ),
         template="password_reset",
         related_type="user",
         related_id=user.id,

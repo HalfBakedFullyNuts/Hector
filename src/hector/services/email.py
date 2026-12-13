@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 LOG = logging.getLogger(__name__)
 
 UNSUBSCRIBE_FOOTER = (
-    "\n\n---\nYou receive this because you registered as a donor on Hector. "
-    "Unsubscribe: /auth/unsubscribe (not yet available)."
+    "\n\n---\nSie erhalten diese E-Mail, weil Sie bei Hector registriert sind. "
+    "Benachrichtigungen abbestellen: /auth/unsubscribe (demnächst verfügbar)."
 )
 
 

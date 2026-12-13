@@ -96,8 +96,102 @@ async def test_compatible_owner_gets_match_email(
         .all()
     )
     assert len(emails) == 1
+    assert emails[0].subject == f"Blutspende benötigt: {clinic.name} (Kritisch)"
     assert "MatchDog" in emails[0].body_text
+    assert "Kritisch" in emails[0].body_text
+    assert "Sie erhalten diese E-Mail" in emails[0].body_text
     assert emails[0].template == "match_notification"
+
+
+async def test_city_match_is_case_insensitive_and_trimmed(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Owner city matching ignores letter case and surrounding whitespace."""
+    owner = User(
+        email="case-city@example.com",
+        hashed_password=hash_password("SecurePass123"),
+        role=UserRole.DOG_OWNER,
+        city="  bErLiN  ",
+    )
+    db_session.add(owner)
+    await db_session.commit()
+    db_session.add(_dog(owner.id, "BerlinDog", "DEA_1_1_NEGATIVE"))
+    await db_session.commit()
+
+    staff, clinic = await _seed_world(db_session, "casecity")
+    token = (
+        await async_client.post(
+            "/auth/login", json={"email": staff.email, "password": "SecurePass123"}
+        )
+    ).json()["access_token"]
+
+    create = await async_client.post(
+        "/requests",
+        json={
+            "volume_ml": 250,
+            "urgency": "URGENT",
+            "needed_by_date": (datetime.now(UTC) + timedelta(days=2)).isoformat(),
+            "blood_type_needed": "DEA_1_1_POSITIVE",
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create.status_code == 201, create.text
+
+    emails = (
+        (await db_session.execute(select(EmailLog).where(EmailLog.recipient == owner.email)))
+        .scalars()
+        .all()
+    )
+    assert len(emails) == 1
+    assert emails[0].subject == f"Blutspende benötigt: {clinic.name} (Dringend)"
+    assert "BerlinDog" in emails[0].body_text
+
+
+async def test_inactive_owners_are_not_emailed(
+    async_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Disabled user accounts never receive match notifications even with eligible dogs."""
+    inactive_owner = User(
+        email="inactive-owner@example.com",
+        hashed_password=hash_password("SecurePass123"),
+        role=UserRole.DOG_OWNER,
+        city="Berlin",
+        is_active=False,
+    )
+    db_session.add(inactive_owner)
+    await db_session.commit()
+    db_session.add(_dog(inactive_owner.id, "GhostDog", "DEA_1_1_NEGATIVE"))
+    await db_session.commit()
+
+    staff, _ = await _seed_world(db_session, "inactive")
+    token = (
+        await async_client.post(
+            "/auth/login", json={"email": staff.email, "password": "SecurePass123"}
+        )
+    ).json()["access_token"]
+
+    create = await async_client.post(
+        "/requests",
+        json={
+            "volume_ml": 300,
+            "urgency": "ROUTINE",
+            "needed_by_date": (datetime.now(UTC) + timedelta(days=4)).isoformat(),
+            "blood_type_needed": "DEA_1_1_POSITIVE",
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create.status_code == 201, create.text
+
+    emails = (
+        (
+            await db_session.execute(
+                select(EmailLog).where(EmailLog.recipient == inactive_owner.email)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert emails == []
 
 
 async def test_ineligible_or_far_owners_not_emailed(
@@ -262,3 +356,6 @@ async def test_accepted_response_notifies_clinic(
     )
     assert len(clinic_emails) == 1
     assert clinic_emails[0].template == "response_received"
+    assert clinic_emails[0].subject == "Neue Spendezusage für Ihre Blutanfrage"
+    assert "RespDog" in clinic_emails[0].body_text
+    assert "Mischling" in clinic_emails[0].body_text
