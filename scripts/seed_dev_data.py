@@ -104,7 +104,7 @@ async def _get_or_create_dog(
     blood_type: BloodType,
     is_available: bool = True,
     last_donation_date: date | None = None,
-    health_notes: str | None = None,
+    medical_notes: str | None = None,
 ) -> DogProfile:
     existing = await db.scalar(
         select(DogProfile).where(DogProfile.owner_id == owner.id, DogProfile.name == name)
@@ -122,7 +122,7 @@ async def _get_or_create_dog(
         is_available_for_donation=is_available,
         is_active=True,
         last_donation_date=last_donation_date,
-        health_notes=health_notes,
+        medical_notes=medical_notes,
     )
     db.add(dog)
     await db.flush()
@@ -230,7 +230,7 @@ async def seed() -> None:
                 weight_kg=34.0,
                 sex=DogSex.MALE,
                 blood_type=BloodType.DEA_1_1_NEGATIVE,
-                health_notes="Regelmäßig geimpft, sehr ruhiger Charakter beim Tierarzt.",
+                medical_notes="Regelmäßig geimpft, sehr ruhiger Charakter beim Tierarzt.",
             )
             dog_luna = await _get_or_create_dog(
                 db,
@@ -241,7 +241,7 @@ async def seed() -> None:
                 weight_kg=29.5,
                 sex=DogSex.FEMALE,
                 blood_type=BloodType.DEA_1_1_POSITIVE,
-                health_notes="Gesund, keine Vorerkrankungen.",
+                medical_notes="Gesund, keine Vorerkrankungen.",
             )
 
             owner_markus = await _get_or_create_user(
@@ -263,7 +263,7 @@ async def seed() -> None:
                 sex=DogSex.MALE,
                 blood_type=BloodType.DEA_1_1_NEGATIVE,
                 last_donation_date=today - timedelta(days=21),
-                health_notes="Hat vor 3 Wochen gespendet (derzeit in der 8-Wochen-Erholungsphase).",
+                medical_notes="Hat vor 3 Wochen gespendet (derzeit in der 8-Wochen-Erholungsphase).",
             )
 
             owner_sarah = await _get_or_create_user(
@@ -284,7 +284,7 @@ async def seed() -> None:
                 weight_kg=42.0,
                 sex=DogSex.MALE,
                 blood_type=BloodType.DEA_1_1_POSITIVE,
-                health_notes="Erfahrener Blutspender, topfit.",
+                medical_notes="Erfahrener Blutspender, topfit.",
             )
 
             # 4. Seed requests only if none exist yet
@@ -343,6 +343,7 @@ async def seed() -> None:
                         DonationResponse(
                             request_id=req_urgent.id,
                             dog_id=dog_luna.id,
+                            owner_id=owner_anna.id,
                             status=ResponseStatus.ACCEPTED,
                             response_message=(
                                 "Wir können heute Nachmittag ab 15 Uhr in der Klinik sein."
@@ -351,12 +352,14 @@ async def seed() -> None:
                         DonationResponse(
                             request_id=req_fulfilled.id,
                             dog_id=dog_rocky.id,
+                            owner_id=owner_markus.id,
                             status=ResponseStatus.COMPLETED,
                             response_message="Sofort einsatzbereit!",
                         ),
                         DonationResponse(
                             request_id=req_routine.id,
                             dog_id=dog_bello.id,
+                            owner_id=owner_anna.id,
                             status=ResponseStatus.DECLINED,
                             response_message="Leider sind wir in Berlin und nicht in München.",
                         ),
