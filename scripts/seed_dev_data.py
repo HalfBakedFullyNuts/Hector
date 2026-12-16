@@ -263,7 +263,9 @@ async def seed() -> None:
                 sex=DogSex.MALE,
                 blood_type=BloodType.DEA_1_1_NEGATIVE,
                 last_donation_date=today - timedelta(days=21),
-                medical_notes="Hat vor 3 Wochen gespendet (derzeit in der 8-Wochen-Erholungsphase).",
+                medical_notes=(
+                    "Hat vor 3 Wochen gespendet (derzeit in der 8-Wochen-Erholungsphase)."
+                ),
             )
 
             owner_sarah = await _get_or_create_user(
