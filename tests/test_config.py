@@ -67,3 +67,68 @@ def test_settings_asdict_masks_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert data["jwt_secret_key"] == "***"
     assert "dbpassw0rd" not in str(data)
+
+
+def test_settings_asdict_masks_smtp_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A configured SMTP password is masked; an unset one stays None."""
+    from hector.config import Settings, settings_asdict
+
+    monkeypatch.setenv("HECTOR_ENVIRONMENT", "test")
+    monkeypatch.setenv("HECTOR_JWT_SECRET_KEY", "super-secret-value-that-must-not-leak-1234")
+    monkeypatch.setenv("HECTOR_DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5433/db")
+    monkeypatch.setenv("HECTOR_SMTP_PASSWORD", "smtp-pass-that-must-not-leak")
+
+    data = settings_asdict(Settings(_env_file=None))  # type: ignore[call-arg]
+
+    assert data["smtp_password"] == "***"
+    assert "smtp-pass-that-must-not-leak" not in str(data)
+
+    monkeypatch.delenv("HECTOR_SMTP_PASSWORD")
+    assert settings_asdict(Settings(_env_file=None))["smtp_password"] is None  # type: ignore[call-arg]
+
+
+def test_settings_asdict_masks_db_password_containing_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A raw '@' inside the DB password must not leak the part after it."""
+    from hector.config import Settings, settings_asdict
+
+    monkeypatch.setenv("HECTOR_ENVIRONMENT", "test")
+    monkeypatch.setenv("HECTOR_JWT_SECRET_KEY", "super-secret-value-that-must-not-leak-1234")
+    monkeypatch.setenv(
+        "HECTOR_DATABASE_URL", "postgresql+asyncpg://hector:pa@ss:w0rd@db.internal:5432/hector"
+    )
+
+    data = settings_asdict(Settings(_env_file=None))  # type: ignore[call-arg]
+
+    assert data["database_url"] == "postgresql+asyncpg://hector:***@db.internal:5432/hector"
+    assert "ss:w0rd" not in str(data)
+
+
+def test_alembic_env_accepts_percent_encoded_password() -> None:
+    """URL-encoded passwords ('%40') must not trip ConfigParser interpolation."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[1]
+    env = {
+        **os.environ,
+        "HECTOR_ENVIRONMENT": "test",
+        "HECTOR_JWT_SECRET_KEY": "test-only-signing-key-with-more-than-32-characters",
+        "HECTOR_DATABASE_URL": "postgresql+asyncpg://hector:p%40ss%25word@localhost:5432/hector",
+    }
+
+    # Offline (--sql) mode renders SQL without connecting, so no database is needed
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head", "--sql"],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "CREATE TABLE revoked_tokens" in result.stdout
+    assert "ix_revoked_tokens_expires_at" in result.stdout

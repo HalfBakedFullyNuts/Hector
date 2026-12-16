@@ -8,6 +8,8 @@ import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { PublicLayout } from './components/layout/PublicLayout';
 import { LandingPage } from './pages/public/LandingPage';
+import { ImpressumPage } from './pages/public/ImpressumPage';
+import { DatenschutzPage } from './pages/public/DatenschutzPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
@@ -17,12 +19,15 @@ import { DogProfileForm } from './pages/donor/DogProfileForm';
 import { BrowseRequestsPage } from './pages/donor/BrowseRequestsPage';
 import { RespondToRequestPage } from './pages/donor/RespondToRequestPage';
 import { MyResponsesPage } from './pages/donor/MyResponsesPage';
+import { OwnerProfilePage } from './pages/donor/OwnerProfilePage';
 import { ClinicDashboard } from './pages/clinic/ClinicDashboard';
+import { ClinicProfilePage } from './pages/clinic/ClinicProfilePage';
 import { CreateRequestForm } from './pages/clinic/CreateRequestForm';
 import { ClinicRequestDetailPage } from './pages/clinic/ClinicRequestDetailPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminClinicsPage } from './pages/admin/AdminClinicsPage';
 import { AdminStatsDashboard } from './pages/admin/AdminStatsDashboard';
+import { AdminAuditLogPage } from './pages/admin/AdminAuditLogPage';
 import { UserRole } from './types/auth';
 
 function App() {
@@ -36,6 +41,22 @@ function App() {
             element={
               <PublicLayout>
                 <LandingPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/impressum"
+            element={
+              <PublicLayout>
+                <ImpressumPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/datenschutz"
+            element={
+              <PublicLayout>
+                <DatenschutzPage />
               </PublicLayout>
             }
           />
@@ -121,6 +142,14 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/owner/profile"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.DOG_OWNER]}>
+                <OwnerProfilePage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Clinic Staff routes */}
           <Route
@@ -128,6 +157,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={[UserRole.CLINIC_STAFF]}>
                 <ClinicDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/clinic/profile"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.CLINIC_STAFF]}>
+                <ClinicProfilePage />
               </ProtectedRoute>
             }
           />
@@ -150,7 +187,7 @@ function App() {
 
           {/* Admin routes */}
           <Route
-            path="/admin"
+            path="/manage"
             element={
               <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
                 <AdminStatsDashboard />
@@ -158,7 +195,7 @@ function App() {
             }
           />
           <Route
-            path="/admin/users"
+            path="/manage/users"
             element={
               <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
                 <AdminUsersPage />
@@ -166,10 +203,18 @@ function App() {
             }
           />
           <Route
-            path="/admin/clinics"
+            path="/manage/clinics"
             element={
               <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
                 <AdminClinicsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manage/audit-log"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
+                <AdminAuditLogPage />
               </ProtectedRoute>
             }
           />
@@ -181,16 +226,16 @@ function App() {
               <div className="min-h-screen bg-base-off-white flex items-center justify-center">
                 <div className="card text-center">
                   <h1 className="text-3xl font-bold text-text-dark mb-4">
-                    404 - Page Not Found
+                    404 – Seite nicht gefunden
                   </h1>
                   <p className="text-text-light mb-4">
-                    The page you're looking for doesn't exist.
+                    Die angeforderte Seite existiert leider nicht.
                   </p>
                   <a
                     href="/"
-                    className="text-primary-blue hover:text-primary-blue-dark font-medium"
+                    className="btn-primary inline-block"
                   >
-                    Go to Home
+                    Zur Startseite
                   </a>
                 </div>
               </div>

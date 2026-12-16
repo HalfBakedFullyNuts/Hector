@@ -11,23 +11,25 @@ import { z } from 'zod';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
+import { AlertBanner } from '../../components/common/AlertBanner';
+import { apiErrorMessage } from '../../utils/apiError';
 import { UserRole } from '../../types/auth';
 
 // Validation schema
 const registerSchema = z
   .object({
-    email: z.string().email('Please enter a valid email address'),
+    email: z.string().email('Bitte geben Sie eine gültige E-Mail-Adresse ein'),
     password: z
       .string()
-      .min(8, 'Password must be at least 8 characters')
-      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
-      .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
-      .regex(/[0-9]/, 'Password must contain at least one number'),
+      .min(8, 'Das Passwort muss mindestens 8 Zeichen lang sein')
+      .regex(/[A-Z]/, 'Das Passwort muss mindestens einen Großbuchstaben enthalten')
+      .regex(/[a-z]/, 'Das Passwort muss mindestens einen Kleinbuchstaben enthalten')
+      .regex(/[0-9]/, 'Das Passwort muss mindestens eine Ziffer enthalten'),
     confirmPassword: z.string(),
     role: z.nativeEnum(UserRole),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
+    message: 'Die Passwörter stimmen nicht überein',
     path: ['confirmPassword'],
   });
 
@@ -54,7 +56,7 @@ export const RegisterPage: React.FC = () => {
     if (user) {
       switch (user.role) {
         case UserRole.ADMIN:
-          navigate('/admin');
+          navigate('/manage');
           break;
         case UserRole.CLINIC_STAFF:
           navigate('/clinic');
@@ -78,11 +80,9 @@ export const RegisterPage: React.FC = () => {
       });
       // Navigation happens in useEffect above after auto-login
     } catch (error) {
-      if (error instanceof Error) {
-        setApiError(error.message);
-      } else {
-        setApiError('Registration failed. Please try again.');
-      }
+      setApiError(
+        apiErrorMessage(error, 'Die Registrierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.')
+      );
     }
   };
 
@@ -91,40 +91,40 @@ export const RegisterPage: React.FC = () => {
       <div className="card max-w-md w-full">
         <div className="text-center mb-6">
           <h1 className="text-3xl font-bold text-text-dark mb-2">
-            Join Hector
+            Werden Sie Teil von Hector
           </h1>
           <p className="text-text-light">
-            Create an account to get started
+            Erstellen Sie ein Konto, um loszulegen
           </p>
         </div>
 
         {apiError && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-input text-red-700 text-sm">
+          <AlertBanner variant="error" className="mb-4">
             {apiError}
-          </div>
+          </AlertBanner>
         )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
-            label="Email"
+            label="E-Mail-Adresse"
             type="email"
-            placeholder="your.email@example.com"
+            placeholder="ihre.email@beispiel.de"
             error={errors.email?.message}
             {...register('email')}
           />
 
           <Input
-            label="Password"
+            label="Passwort"
             type="password"
-            placeholder="Create a strong password"
+            placeholder="Sicheres Passwort erstellen"
             error={errors.password?.message}
             {...register('password')}
           />
 
           <Input
-            label="Confirm Password"
+            label="Passwort bestätigen"
             type="password"
-            placeholder="Re-enter your password"
+            placeholder="Passwort wiederholen"
             error={errors.confirmPassword?.message}
             {...register('confirmPassword')}
           />
@@ -134,34 +134,34 @@ export const RegisterPage: React.FC = () => {
               htmlFor="role"
               className="block text-sm font-medium text-text-dark mb-1.5"
             >
-              I am a...
+              Ich bin …
             </label>
             <select
               id="role"
               className="input"
               {...register('role')}
             >
-              <option value={UserRole.DOG_OWNER}>Dog Owner</option>
-              <option value={UserRole.CLINIC_STAFF}>Clinic Staff</option>
+              <option value={UserRole.DOG_OWNER}>Hundehalter:in</option>
+              <option value={UserRole.CLINIC_STAFF}>Tierklinik / Tierarztpraxis</option>
             </select>
             {errors.role && (
-              <p className="mt-1.5 text-sm text-red-600">{errors.role.message}</p>
+              <p className="mt-1.5 text-sm text-red-600" role="alert">{errors.role.message}</p>
             )}
           </div>
 
           <Button type="submit" fullWidth disabled={isSubmitting}>
-            {isSubmitting ? 'Creating account...' : 'Create Account'}
+            {isSubmitting ? 'Konto wird erstellt …' : 'Konto erstellen'}
           </Button>
         </form>
 
         <div className="mt-6 text-center">
           <p className="text-text-light">
-            Already have an account?{' '}
+            Bereits ein Konto?{' '}
             <Link
               to="/login"
-              className="text-primary-blue hover:text-primary-blue-dark font-medium"
+              className="text-primary-blue-text hover:text-primary-blue-dark font-medium"
             >
-              Sign in here
+              Hier anmelden
             </Link>
           </p>
         </div>

@@ -1,15 +1,23 @@
 /**
- * Clinic Request Detail (T-903)
- * Shows request details plus responses; complete/cancel actions
+ * Anfrage-Detail für Tierkliniken (T-903)
+ * Zeigt Anfragedetails und Antworten; Aktionen „abgeschlossen markieren“/„stornieren“
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
+import { AlertBanner } from '../../components/common/AlertBanner';
+import { LoadingState } from '../../components/common/LoadingState';
 import { Button } from '../../components/common/Button';
 import {
   donationRequestService,
 } from '../../services/donationRequestService';
+import {
+  formatBloodType,
+  formatDateDe,
+  getRequestStatusMeta,
+  getResponseStatusMeta,
+} from '../../utils/formatters';
 import type { BloodDonationRequest, DonationResponse } from '../../types/donationRequest';
 import { RequestStatus, ResponseStatus } from '../../types/donationRequest';
 
@@ -38,8 +46,8 @@ export const ClinicRequestDetailPage: React.FC = () => {
       setRequest(req as BloodDonationRequest);
       setResponses(resp);
     } catch (err) {
-      console.error('Error loading request:', err);
-      setError('Failed to load request details.');
+      console.error('Fehler beim Laden der Anfrage:', err);
+      setError('Die Anfrage konnte nicht geladen werden. Bitte versuchen Sie es erneut.');
     } finally {
       setLoading(false);
     }
@@ -56,7 +64,7 @@ export const ClinicRequestDetailPage: React.FC = () => {
       await load();
     } catch (err) {
       console.error(err);
-      setActionError('Could not mark this response completed.');
+      setActionError('Diese Antwort konnte nicht als abgeschlossen markiert werden.');
     }
   };
 
@@ -68,17 +76,17 @@ export const ClinicRequestDetailPage: React.FC = () => {
       await load();
     } catch (err) {
       console.error(err);
-      setActionError('Could not cancel this request.');
+      setActionError('Die Anfrage konnte nicht storniert werden.');
     } finally {
       setShowCancelConfirm(false);
     }
   };
 
   const ownerEmail = (response: DonationResponse): string =>
-    response.owner_email ?? 'unknown';
+    response.owner_email ?? 'unbekannt';
 
   const dogName = (response: DonationResponse): string =>
-    ((response.dog?.name as string | undefined) ?? 'Dog');
+    ((response.dog?.name as string | undefined) ?? 'Hund');
 
   const accepted = responses.filter(
     (r) => r.status === ResponseStatus.ACCEPTED || r.status === ResponseStatus.COMPLETED
@@ -89,7 +97,7 @@ export const ClinicRequestDetailPage: React.FC = () => {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center min-h-screen">
-          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent"></div>
+          <LoadingState label="Anfrage wird geladen…" />
         </div>
       </DashboardLayout>
     );
@@ -99,7 +107,9 @@ export const ClinicRequestDetailPage: React.FC = () => {
     return (
       <DashboardLayout>
         <div className="p-8">
-          <div className="card p-6 text-red-700">{error ?? 'Request not found.'}</div>
+          <AlertBanner variant="error">
+            {error ?? 'Die Anfrage wurde nicht gefunden.'}
+          </AlertBanner>
         </div>
       </DashboardLayout>
     );
@@ -108,37 +118,40 @@ export const ClinicRequestDetailPage: React.FC = () => {
   const canCancel =
     request.status === RequestStatus.OPEN || request.status === RequestStatus.EXPIRED;
 
+  const completedMeta = getResponseStatusMeta(ResponseStatus.COMPLETED);
+
   const ResponseCard: React.FC<{ response: DonationResponse }> = ({ response }) => (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 first:pt-0 last:pb-0 border-b border-gray-100 last:border-0">
       <div className="min-w-0">
         <h4 className="font-medium text-text-dark">
           🐕 {dogName(response)}{' '}
           <span className="text-xs text-text-light font-normal">
-            ({(response.dog?.breed as string) || 'mixed breed'})
+            ({(response.dog?.breed as string) || 'Mischling'})
           </span>
         </h4>
         <p className="text-sm text-text-light truncate">
-          Owner: {ownerEmail(response)}
+          Halter:in: {ownerEmail(response)}
         </p>
         {response.response_message && (
           <p className="text-sm text-text-dark mt-1 italic">
-            “{response.response_message}”
+            „{response.response_message}“
           </p>
         )}
       </div>
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-2">
         <a
-          href={`mailto:${ownerEmail(response)}?subject=Blood donation for your request`}
-          className="text-primary-blue hover:text-primary-blue-dark text-sm font-medium"
+          href={`mailto:${ownerEmail(response)}?subject=${encodeURIComponent('Blutspende für Ihre Zusage')}`}
+          className="text-primary-blue-text hover:text-primary-blue-dark text-sm font-medium"
         >
-          ✉️ Contact
+          ✉️ Kontakt
         </a>
         {response.status === ResponseStatus.ACCEPTED && (
-          <Button onClick={() => void handleComplete(response.id)}>Mark Completed</Button>
+          <Button onClick={() => void handleComplete(response.id)}>Als abgeschlossen markieren</Button>
         )}
         {response.status === ResponseStatus.COMPLETED && (
-          <span className="px-3 py-1 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
-            Completed ✅
+          <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium ${completedMeta.className}`}>
+            <span aria-hidden="true">{completedMeta.icon}</span>
+            {completedMeta.label}
           </span>
         )}
       </div>
@@ -148,39 +161,37 @@ export const ClinicRequestDetailPage: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="p-4 md:p-8 max-w-4xl mx-auto">
-        {/* Header */}
+        {/* Kopfzeile */}
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-6">
           <div>
             <button
               onClick={() => navigate('/clinic')}
               className="text-sm text-text-light hover:text-text-dark mb-2"
             >
-              ← Back to dashboard
+              ← Zurück zur Übersicht
             </button>
             <h1 className="text-2xl font-bold text-text-dark mb-1">
-              {request.blood_type_needed
-                ? `Request: ${request.blood_type_needed.replace(/_/g, ' ')}`
-                : 'Request: Any blood type'}
+              Anfrage: {formatBloodType(request.blood_type_needed)}
             </h1>
             <p className="text-text-light">
-              {request.volume_ml} ml · needed by{' '}
-              {new Date(request.needed_by_date).toLocaleDateString()} ·{' '}
-              <span className="font-semibold">{request.status}</span>
+              {request.volume_ml} ml · benötigt bis{' '}
+              {formatDateDe(request.needed_by_date)} ·{' '}
+              <span className="font-semibold">{getRequestStatusMeta(request.status).label}</span>
             </p>
           </div>
 
           {canCancel && !showCancelConfirm && (
             <Button variant="secondary" onClick={() => setShowCancelConfirm(true)}>
-              Cancel Request
+              Anfrage stornieren
             </Button>
           )}
           {showCancelConfirm && (
             <div className="card p-4 bg-red-50 border border-red-200">
-              <p className="text-sm text-red-700 mb-3">Cancel this request? Donors will no longer see it.</p>
+              <p className="text-sm text-red-700 mb-3">Diese Anfrage stornieren? Spender:innen sehen sie dann nicht mehr.</p>
               <div className="flex gap-2">
-                <Button onClick={() => void handleCancel()}>Yes, cancel it</Button>
+                <Button onClick={() => void handleCancel()}>Ja, stornieren</Button>
                 <Button variant="secondary" onClick={() => setShowCancelConfirm(false)}>
-                  Keep
+                  Behalten
                 </Button>
               </div>
             </div>
@@ -188,36 +199,36 @@ export const ClinicRequestDetailPage: React.FC = () => {
         </div>
 
         {actionError && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-input text-red-700">
+          <AlertBanner variant="error" className="mb-6">
             {actionError}
-          </div>
+          </AlertBanner>
         )}
 
         {request.patient_info && (
           <div className="card mb-6">
-            <h2 className="font-semibold text-text-dark mb-2">Patient Info</h2>
+            <h2 className="font-semibold text-text-dark mb-2">Patienteninformationen</h2>
             <p className="text-sm text-text-dark">{request.patient_info}</p>
           </div>
         )}
 
-        {/* Accepted / Completed */}
+        {/* Zugesagt / Abgeschlossen */}
         <section className="mb-8">
           <h2 className="section-title mb-4">
-            Accepted Donors ({accepted.length})
+            Zugesagte Spender ({accepted.length})
           </h2>
           <div className="card px-6 py-4">
             {accepted.length === 0 ? (
-              <p className="text-text-light">No accepted responses yet.</p>
+              <p className="text-text-light">Noch keine zugesagten Antworten.</p>
             ) : (
               accepted.map((r) => <ResponseCard key={r.id} response={r} />)
             )}
           </div>
         </section>
 
-        {/* Declined */}
+        {/* Abgelehnt */}
         {declined.length > 0 && (
           <section>
-            <h2 className="section-title mb-4">Declined ({declined.length})</h2>
+            <h2 className="section-title mb-4">Abgelehnte Antworten ({declined.length})</h2>
             <div className="card px-6 py-4 opacity-75">
               {declined.map((r) => (
                 <ResponseCard key={r.id} response={r} />

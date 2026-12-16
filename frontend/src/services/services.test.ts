@@ -16,6 +16,7 @@ vi.mock('./apiClient', () => {
 });
 
 import { apiClient } from './apiClient';
+import { authService } from './authService';
 import { dogService } from './dogService';
 import { donationRequestService } from './donationRequestService';
 import { adminService } from './adminService';
@@ -148,5 +149,40 @@ describe('clinicService', () => {
     });
     const [url] = (apiClient.post as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(url).toBe('/clinics');
+  });
+
+  it('returns null from getMyClinic on 404', async () => {
+    vi.mocked(apiClient.get).mockRejectedValueOnce({ response: { status: 404 } });
+    const result = await clinicService.getMyClinic();
+    expect(apiClient.get).toHaveBeenCalledWith('/clinics/me');
+    expect(result).toBeNull();
+  });
+});
+
+describe('authService', () => {
+  it('updates owner profile city and coordinates via PATCH /auth/me', async () => {
+    await authService.updateProfile({ city: 'Berlin', latitude: 52.52, longitude: 13.4 });
+    expect(apiClient.patch).toHaveBeenCalledWith('/auth/me', {
+      city: 'Berlin',
+      latitude: 52.52,
+      longitude: 13.4,
+    });
+  });
+
+  it('sends best-effort POST /auth/logout and clears tokens (T-207)', () => {
+    localStorage.setItem('access_token', 'acc-123');
+    localStorage.setItem('refresh_token', 'ref-456');
+
+    authService.logout();
+
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/auth/logout',
+      { refresh_token: 'ref-456' },
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer acc-123' },
+      })
+    );
+    expect(localStorage.getItem('access_token')).toBeNull();
+    expect(localStorage.getItem('refresh_token')).toBeNull();
   });
 });

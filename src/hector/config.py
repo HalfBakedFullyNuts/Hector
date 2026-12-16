@@ -132,6 +132,15 @@ class Settings(BaseSettings):
         description="Base directory for uploaded dog photos",
     )
 
+    # Optional built frontend (single-page app) served by the API process
+    frontend_dist_dir: str | None = Field(
+        None,
+        description=(
+            "Directory with the built frontend (index.html, assets/); when set, "
+            "non-API GET paths serve the single-page app"
+        ),
+    )
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
@@ -155,18 +164,18 @@ def settings_asdict(settings: Settings) -> dict[str, Any]:
 
     data: dict[str, Any] = settings.model_dump()
     data["jwt_secret_key"] = "***"
+    if data.get("smtp_password"):
+        data["smtp_password"] = "***"
 
     database_url = data.get("database_url")
     assert isinstance(database_url, str)
     if "@" in database_url and "://" in database_url:
-        scheme_and_rest = database_url.split("://", 1)
-        if "@" in scheme_and_rest[1]:
-            host_part = scheme_and_rest[1].split("@", 1)[1]
-            credentials = scheme_and_rest[1].split("@", 1)[0]
+        scheme, rest = database_url.split("://", 1)
+        if "@" in rest:
+            # rsplit: the host never contains "@", but a raw password might
+            credentials, host_part = rest.rsplit("@", 1)
             if ":" in credentials:
                 user = credentials.split(":", 1)[0]
-                data["database_url"] = (
-                    f"{scheme_and_rest[0]}://{user}{_SENSITIVE_URL_MARKER}{host_part}"
-                )
+                data["database_url"] = f"{scheme}://{user}{_SENSITIVE_URL_MARKER}{host_part}"
 
     return data

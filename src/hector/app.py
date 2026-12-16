@@ -7,8 +7,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler  # type: ignore[import-untyped]
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import get_version
@@ -31,18 +32,22 @@ def _seconds_until_next_run() -> int:
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """Run the startup sweep and schedule daily expiry jobs (T-1005)."""
+    """Log startup, run the expiry sweep, and schedule daily expiry jobs (T-1005)."""
     settings: Settings = app.state.settings
     scheduler: AsyncIOScheduler | None = None
+    LOG.info("Service starting", extra={"settings": settings_asdict(settings)})
 
     if settings.environment != "test":
         from hector.database import get_session_factory
         from hector.jobs.expire_requests import expire_overdue_requests
+        from hector.jobs.purge_revoked_tokens import purge_expired_revoked_tokens
 
         async def _sweep() -> None:
             factory = get_session_factory()
             async with factory() as session:
                 await expire_overdue_requests(session)
+            async with factory() as session:
+                await purge_expired_revoked_tokens(session)
 
         try:
             await _sweep()
@@ -97,9 +102,54 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.add_middleware(middleware, **kwargs)
 
     app.include_router(get_router())
-
-    @app.on_event("startup")
-    async def _log_startup() -> None:  # pragma: no cover - simple logging hook
-        LOG.info("Service starting", extra={"settings": settings_asdict(settings)})
+    _mount_frontend(app, settings.frontend_dist_dir)
 
     return app
+
+
+# First path segments owned by the API; the SPA fallback must never answer for them.
+API_PATH_PREFIXES = frozenset(
+    {
+        "auth",
+        "dogs",
+        "clinics",
+        "requests",
+        "admin",
+        "health",
+        "media",
+        "docs",
+        "redoc",
+        "openapi.json",
+    }
+)
+
+
+def _mount_frontend(app: FastAPI, dist_dir: str | None) -> None:
+    """Serve a built single-page app from dist_dir when it contains index.html."""
+    if not dist_dir:
+        return
+    root = Path(dist_dir).resolve()
+    index_file = root / "index.html"
+    if not index_file.is_file():
+        LOG.warning("frontend_dist_dir set but %s is missing; SPA serving disabled", index_file)
+        return
+
+    assets_dir = root / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    # Registered after the API routers, so real API routes always match first.
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def _spa_fallback(full_path: str) -> FileResponse:
+        # NUL bytes make Path.resolve() raise; treat them as a plain miss
+        if "\x00" in full_path:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+        first_segment = full_path.split("/", 1)[0]
+        # Unknown API paths and missing build assets must 404, not return index.html
+        if first_segment in API_PATH_PREFIXES or first_segment == "assets":
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+        # Real top-level build files (favicon, robots.txt); never escape the dist dir
+        candidate = (root / full_path).resolve()
+        if full_path and candidate.is_file() and candidate.is_relative_to(root):
+            return FileResponse(candidate)
+        return FileResponse(index_file)

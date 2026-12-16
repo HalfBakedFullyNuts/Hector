@@ -49,12 +49,12 @@ describe('ProtectedRoute', () => {
   it('denies unauthorized roles', () => {
     mockAuthState.user = { role: 'dog_owner' };
     renderAt('/clinic');
-    expect(screen.getByText(/access denied/i)).toBeInTheDocument();
+    expect(screen.getByText(/Zugriff verweigert/i)).toBeInTheDocument();
   });
 
-  it('shows a spinner while auth is loading', () => {
+  it('shows a loading state while auth is loading', () => {
     mockAuthState.loading = true;
     renderAt('/clinic');
-    expect(screen.getByText(/loading/i)).toBeInTheDocument();
+    expect(screen.getByText(/Wird geladen/i)).toBeInTheDocument();
   });
 });

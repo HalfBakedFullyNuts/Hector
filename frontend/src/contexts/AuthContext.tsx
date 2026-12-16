@@ -75,6 +75,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setError(null);
   };
 
+  const refreshUser = async () => {
+    const me = await authService.getCurrentUser();
+    setUser({ ...me, role: toUserRole(me.role as unknown as string) });
+  };
+
   const clearError = () => {
     setError(null);
   };
@@ -87,6 +92,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     register,
     logout,
     clearError,
+    refreshUser,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

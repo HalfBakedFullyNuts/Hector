@@ -1,0 +1,15 @@
+.git
+venv
+.venv
+frontend/node_modules
+frontend/dist
+media
+.env
+.env.prod
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+tests
+docs
+.github

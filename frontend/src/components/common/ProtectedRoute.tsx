@@ -6,6 +6,7 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { LoadingState } from './LoadingState';
 import type { UserRole } from '../../types/auth';
 
 interface ProtectedRouteProps {
@@ -23,10 +24,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-blue border-r-transparent"></div>
-          <p className="mt-4 text-text-light">Loading...</p>
-        </div>
+        <LoadingState label="Wird geladen…" />
       </div>
     );
   }
@@ -42,10 +40,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
       <div className="flex items-center justify-center min-h-screen">
         <div className="card max-w-md text-center">
           <h2 className="text-2xl font-semibold text-text-dark mb-4">
-            Access Denied
+            Zugriff verweigert
           </h2>
           <p className="text-text-light">
-            You do not have permission to access this page.
+            Sie haben keine Berechtigung, auf diese Seite zuzugreifen.
           </p>
         </div>
       </div>

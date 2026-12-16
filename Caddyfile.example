@@ -1,0 +1,21 @@
+# Caddy configuration for Hector (production).
+# Copy this file to ./Caddyfile and replace hector.example.com with your domain.
+# Caddy issues and renews TLS certificates automatically (Let's Encrypt).
+
+hector.example.com {
+	# Reverse proxy to the app container on the compose network
+	reverse_proxy app:8000
+
+	# Match the backend's 10 MB upload limit for dog photos
+	request_body {
+		max_size 10MB
+	}
+
+	# Security headers
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}

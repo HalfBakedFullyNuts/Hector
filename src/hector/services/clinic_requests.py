@@ -18,7 +18,8 @@ async def resolve_clinic_ids(db: AsyncSession, user_id: UUID) -> list[UUID]:
             clinic_staff_association.c.user_id == user_id
         )
     )
-    return [row for row in rows.scalars().all()]
+    clinic_ids: list[UUID] = list(rows.scalars().all())
+    return clinic_ids
 
 
 async def fetch_clinic_requests(

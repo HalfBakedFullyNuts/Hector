@@ -63,6 +63,14 @@ jobs:
           PGPASSWORD=hector psql -h 127.0.0.1 -p 5433 -U hector -d hector \
             -c "CREATE DATABASE hector_test;"
 
+      - name: Verify Alembic migrations (upgrade, full downgrade, re-upgrade vs hector DB)
+        env:
+          HECTOR_DATABASE_URL: postgresql+asyncpg://hector:hector@127.0.0.1:5433/hector
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+
       - name: Tests (full suite vs Postgres)
         run: uv run pytest --run-db-tests
 

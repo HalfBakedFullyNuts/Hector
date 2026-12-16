@@ -12,6 +12,8 @@ export interface AuthContextType {
   register: (userData: RegisterRequest) => Promise<void>;
   logout: () => void;
   clearError: () => void;
+  /** Re-fetch /auth/me and update `user` (e.g. after a profile change) */
+  refreshUser?: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);

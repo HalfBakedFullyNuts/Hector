@@ -10,6 +10,7 @@ import type {
   LoginResponse,
   RegisterRequest,
   RegisterResponse,
+  UpdateProfileRequest,
   User,
 } from '../types/auth';
 
@@ -60,11 +61,38 @@ export const authService = {
   },
 
   /**
-   * Logout - clear tokens
+   * Logout - best-effort server-side revoke, then always clear tokens locally.
+   * Stays synchronous for callers; network/401 errors are swallowed.
    */
   logout(): void {
+    const accessToken = localStorage.getItem('access_token');
+    const refreshToken = localStorage.getItem('refresh_token');
+    if (accessToken) {
+      try {
+        void Promise.resolve(
+          apiClient.post(
+            API_ENDPOINTS.LOGOUT,
+            refreshToken ? { refresh_token: refreshToken } : {},
+            {
+              // explicit header: local tokens are cleared right below
+              headers: { Authorization: `Bearer ${accessToken}` },
+              // never reject on 401 so the refresh interceptor cannot redirect
+              validateStatus: () => true,
+            }
+          )
+        ).catch(() => undefined);
+      } catch {
+        // best-effort only
+      }
+    }
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
+  },
+
+  /** PATCH /auth/me: owner city and optional coordinates */
+  async updateProfile(data: UpdateProfileRequest): Promise<User> {
+    const response = await apiClient.patch<User>(API_ENDPOINTS.ME, data);
+    return response.data;
   },
 
   /**

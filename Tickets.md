@@ -1632,11 +1632,14 @@ Quick Win Early Deliverables:
 - End of Week 13: Full MVP with admin panel
 
 ========================================================================
-IMPLEMENTATION STATUS (2026-08-23)
+IMPLEMENTATION STATUS (2026-12-13)
 ========================================================================
 ✅ Phases 1-7 backend: complete (see docs/superpowers/plans/ plan 1)
    - T-100..T-704 done incl. security hardening (rate limiting, soft
-     deletes, audit log, admin CLI bootstrap, IDOR fixes)
+     deletes, audit log, admin CLI bootstrap, IDOR fixes, T-207
+     server-side logout token revocation via revoked_tokens)
+   - T-400..T-403 incl. GET /clinics/me & admin visibility fix on
+     GET /clinics; clinic approval/rejection emails wired in admin.py
    - T-502 response counts, T-604 compatibility scores, T-703 stats
      date filters, T-301 pagination implemented
 ✅ Phase 10 backend (plan 2): complete
@@ -1644,17 +1647,19 @@ IMPLEMENTATION STATUS (2026-08-23)
    - T-1001 photo upload w/ validation + thumbnails, served from /media
    - T-1002 match notifications w/ 5/day cap + city filter
    - T-1003 clinic response notifications (ACCEPTED only)
-   - T-1004 Haversine distance sort/filter + PATCH /auth/me location
+   - T-1004 Haversine distance sort/filter + PATCH /auth/me city & coords
    - T-1005 APScheduler expiry sweep (daily + startup)
+   - T-1006 full search/filter/sort on GET /requests (q, blood_type,
+     needed_before/after, sort)
    - T-1008 password reset w/ hashed single-use tokens
-✅ Frontend completion + CI (plans 3-4): complete
-   - T-900 real auth (DEV_MODE removed), T-901 clinic dashboard,
-     T-902 create request, T-903 request detail/responses,
-     T-905 dog form + photo upload, T-906 browse w/ URL filters +
-     compatibility badges, T-907 respond form, T-908/909/910 admin
-     panels, T-1006/T-1007/T-1008 frontend flows
-   - Vitest suite (17 tests), CI: Postgres service container runs the
-     full backend matrix plus frontend build/lint/tests
+✅ Frontend completion, CI & Production Packaging: complete
+   - T-900 real auth (DEV_MODE removed) + server-side logout wiring,
+     Clinic Profile registration/edit + pending-approval dashboard,
+     T-901..T-910 all role views + Admin Audit Log + Owner Location Profile,
+     T-1006/T-1007/T-1008 frontend flows, SVG logo & vet disclaimer footer
+   - Vitest suite (63 tests across 9 files), pytest suite (237 tests)
+   - Production Dockerfile + docker-compose.prod.yml + Caddyfile.example
+     + docs/DEPLOYMENT.md + docs/CLINIC_LAUNCH_CHECKLIST.md
    - scripts/smoke_test.sh verifies the whole journey end-to-end
 
-MVP COMPLETE — all ticketed features implemented and verified.
+LAUNCH-READY MVP — all ticketed features implemented, hardened, and packaged.

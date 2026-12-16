@@ -23,9 +23,11 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Get database URL from our application settings
+# Get database URL from our application settings.
+# Alembic stores options in ConfigParser, which treats "%" as interpolation;
+# escape it so URL-encoded passwords (e.g. "p%40ss") do not crash migrations.
 settings = Settings()
-config.set_main_option("sqlalchemy.url", settings.database_url)
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 # add your model's MetaData object here
 # for 'autogenerate' support

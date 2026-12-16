@@ -187,7 +187,30 @@ def verify_token(token: str, expected_type: str = "access") -> TokenPayload | No
     """
     if not token:
         return None
+    return _decode(token, expected_type, verify_exp=True)
 
+
+def decode_token_allow_expired(token: str, expected_type: str = "access") -> TokenPayload | None:
+    """
+    Decode a JWT whose expiry may have passed; signature, algorithm, and type still count.
+
+    Logout uses this so a client with an expired access token can still prove who it is.
+    Never use it to authorize ordinary requests.
+
+    Args:
+        token: JWT token string to decode
+        expected_type: Expected token type (access or refresh)
+
+    Returns:
+        TokenPayload if signature and type are valid (expired or not), None otherwise
+    """
+    if not token:
+        return None
+    return _decode(token, expected_type, verify_exp=False)
+
+
+def _decode(token: str, expected_type: str, *, verify_exp: bool) -> TokenPayload | None:
+    """Verify signature/algorithm (and expiry when asked), then check the token type."""
     settings = get_settings()
 
     try:
@@ -195,6 +218,7 @@ def verify_token(token: str, expected_type: str = "access") -> TokenPayload | No
             token,
             settings.jwt_secret_key,
             algorithms=[settings.jwt_algorithm],
+            options={"verify_exp": verify_exp, "require": ["exp", "sub"]},
         )
 
         # Validate token type

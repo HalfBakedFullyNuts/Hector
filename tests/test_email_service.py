@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hector.models.email_log import EmailLog
-from hector.services.email import EmailStatus, send_email
+from hector.services.email import UNSUBSCRIBE_FOOTER, EmailStatus, send_email
 
 
 async def test_log_mode_writes_console_and_db_row(db_session: AsyncSession, caplog) -> None:
@@ -128,3 +128,9 @@ def _smtp_settings():
 def test_email_status_enum_members() -> None:
     """The three lifecycle statuses exist."""
     assert {s.value for s in EmailStatus} == {"sent", "logged", "failed"}
+
+
+def test_unsubscribe_footer_is_german() -> None:
+    """The shared unsubscribe footer uses polite German and points to the unsubscribe path."""
+    assert "Sie erhalten diese E-Mail, weil Sie bei Hector registriert sind." in UNSUBSCRIBE_FOOTER
+    assert "/auth/unsubscribe" in UNSUBSCRIBE_FOOTER
